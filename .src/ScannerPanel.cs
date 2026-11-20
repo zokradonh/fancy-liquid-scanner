@@ -1061,7 +1061,24 @@ internal sealed class ScannerPanel : IDisposable
 				}
 				TopLeft(rowView.Percent.rectTransform, viewWidth - PercentWidth, 0f, PercentWidth, RowHeight);
 				rowView.Name.text = componentRow.Name;
-				rowView.Volume.text = L10n.T("inline_volume", componentRow.VolumeText);
+				if (ShowSpectrum)
+				{
+					// Volume moves to the right (small, dimmed) so the name gets the row; long names shrink before they are cut.
+					rowView.Volume.text = componentRow.VolumeText;
+					rowView.Volume.fontSize = Mathf.Max(9, FontSize - 2);
+					rowView.Volume.color = Color.Lerp(BodyTextColor, ScreenColor, 0.35f);
+					rowView.Volume.alignment = TextAlignmentOptions.MidlineRight;
+					rowView.Name.enableAutoSizing = true;
+					rowView.Name.fontSizeMax = FontSize;
+					rowView.Name.fontSizeMin = Mathf.Max(9, FontSize - 4);
+				}
+				else
+				{
+					rowView.Volume.text = L10n.T("inline_volume", componentRow.VolumeText);
+					rowView.Volume.color = BodyTextColor;
+					rowView.Volume.alignment = TextAlignmentOptions.MidlineLeft;
+					rowView.Name.enableAutoSizing = false;
+				}
 				rowView.Drop.gameObject.SetActive(componentRow.Evaporative);
 				if (componentRow.Evaporative)
 				{
@@ -1968,7 +1985,12 @@ internal sealed class ScannerPanel : IDisposable
 
 	private void LayoutRowLabel(RowView row)
 	{
-		float num = (RowBars ? barLeft : (viewWidth - PercentWidth - (ShowSpectrum ? 12f : 4f)));
+		if (ShowSpectrum)
+		{
+			LayoutSpectrumRowLabel(row);
+			return;
+		}
+		float num =(RowBars ? barLeft : (viewWidth - PercentWidth - (ShowSpectrum ? 12f : 4f)));
 		float num2 = Mathf.Ceil(row.Volume.GetPreferredValues(row.Volume.text).x) + 2f;
 		bool hasDrop = row.Drop != null && row.Drop.gameObject.activeSelf;
 		float dropSpace = (hasDrop ? DropWidth : 0f);
@@ -1980,6 +2002,23 @@ internal sealed class ScannerPanel : IDisposable
 			TopLeft(row.Drop.rectTransform, 18f + num3 + num2, 0f, DropWidth, RowHeight);
 			row.Drop.SetVerticesDirty();
 		}
+	}
+
+	/// <summary>Spectrum rows: [pin] name ... [drop] volume [square] percent. The name takes all remaining width.</summary>
+	private void LayoutSpectrumRowLabel(RowView row)
+	{
+		float squareX = viewWidth - PercentWidth - 8f;
+		float volumeWidth = Mathf.Ceil(row.Volume.GetPreferredValues(row.Volume.text).x) + 2f;
+		float volumeX = squareX - 6f - volumeWidth;
+		TopLeft(row.Volume.rectTransform, volumeX, 0f, volumeWidth, RowHeight);
+		float nameRight = volumeX - 6f;
+		if (row.Drop != null && row.Drop.gameObject.activeSelf)
+		{
+			nameRight -= DropWidth + 2f;
+			TopLeft(row.Drop.rectTransform, volumeX - 4f - DropWidth, 0f, DropWidth, RowHeight);
+			row.Drop.SetVerticesDirty();
+		}
+		TopLeft(row.Name.rectTransform, 18f, 0f, Mathf.Max(0f, nameRight - 18f), RowHeight);
 	}
 
 	private Scrollbar CreateScrollbar(RectTransform parent)
