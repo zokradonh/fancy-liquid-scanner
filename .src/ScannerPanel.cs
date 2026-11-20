@@ -1933,9 +1933,31 @@ internal sealed class ScannerPanel : IDisposable
 				num++;
 			}
 		}
-		float num2 = ((num <= 1) ? (-209.35f) : (-185f)) - (HasBottomAction ? 0f : 70f) + 6f;
+		// The group lays effects out side by side (two per row in game), so two effects are still ONE row.
+		// Counting effects instead of rows lifted "Euphoria + Toxicity" 24 px into the divider line.
+		int perRow = EffectsPerRow(val);
+		int effectRows = (num + perRow - 1) / perRow;
+		float num2 = ((effectRows <= 1) ? (-209.35f) : (-185f)) - (HasBottomAction ? 0f : 70f) + 6f;
 		Rect rect = vanillaPanel.rect;
 		val.anchoredPosition = new Vector2(-19.59265f, num2 - (rect.height - 714f) * 0.5f);
+	}
+
+	private static int EffectsPerRow(RectTransform group)
+	{
+		GridLayoutGroup grid = group.GetComponent<GridLayoutGroup>();
+		if (grid != null)
+		{
+			return (grid.constraint == GridLayoutGroup.Constraint.FixedColumnCount) ? Mathf.Max(1, grid.constraintCount) : 2;
+		}
+		if (group.GetComponent<VerticalLayoutGroup>() != null)
+		{
+			return 1;
+		}
+		if (group.GetComponent<HorizontalLayoutGroup>() != null)
+		{
+			return int.MaxValue / 2;
+		}
+		return 2;
 	}
 
 	private RowView CreateRow(int index)
