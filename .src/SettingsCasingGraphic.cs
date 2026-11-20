@@ -15,9 +15,9 @@ internal sealed class SettingsCasingGraphic : MaskableGraphic
 	{
 		get
 		{
-			if (!((Object)(object)Source != (Object)null))
+			if (!(Source != null))
 			{
-				return ((Graphic)this).mainTexture;
+				return this.mainTexture;
 			}
 			return (Texture)(object)Source.texture;
 		}
@@ -25,14 +25,10 @@ internal sealed class SettingsCasingGraphic : MaskableGraphic
 
 	protected override void OnPopulateMesh(VertexHelper mesh)
 	{
-		//IL_001b: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0020: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0027: Unknown result type (might be due to invalid IL or missing references)
-		//IL_002c: Unknown result type (might be due to invalid IL or missing references)
 		mesh.Clear();
-		if (!((Object)(object)Source == (Object)null))
+		if (!(Source == null))
 		{
-			Rect rect = ((Graphic)this).rectTransform.rect;
+			Rect rect = this.rectTransform.rect;
 			Rect textureRect = Source.textureRect;
 			float num = textureRect.width / 211f;
 			float num2 = 22f * num;
@@ -52,33 +48,13 @@ internal sealed class SettingsCasingGraphic : MaskableGraphic
 
 	private void Quad(VertexHelper m, float l, float b, float r, float t, float u0, float v0, float u1, float v1)
 	{
-		//IL_002e: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0034: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0039: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0046: Unknown result type (might be due to invalid IL or missing references)
-		//IL_004b: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0059: Unknown result type (might be due to invalid IL or missing references)
-		//IL_005f: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0064: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0071: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0076: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0085: Unknown result type (might be due to invalid IL or missing references)
-		//IL_008b: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0090: Unknown result type (might be due to invalid IL or missing references)
-		//IL_009d: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00a2: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00b0: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00b6: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00bb: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00c8: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00cd: Unknown result type (might be due to invalid IL or missing references)
 		float num = ((Texture)Source.texture).width;
 		float num2 = ((Texture)Source.texture).height;
 		int currentVertCount = m.currentVertCount;
-		m.AddVert(new Vector3(l, b), ((Color32)(((Graphic)this).color)), ((Vector4)(new Vector2(u0 / num, v0 / num2))));
-		m.AddVert(new Vector3(l, t), ((Color32)(((Graphic)this).color)), ((Vector4)(new Vector2(u0 / num, v1 / num2))));
-		m.AddVert(new Vector3(r, t), ((Color32)(((Graphic)this).color)), ((Vector4)(new Vector2(u1 / num, v1 / num2))));
-		m.AddVert(new Vector3(r, b), ((Color32)(((Graphic)this).color)), ((Vector4)(new Vector2(u1 / num, v0 / num2))));
+		m.AddVert(new Vector3(l, b), ((Color32)(this.color)), ((Vector4)(new Vector2(u0 / num, v0 / num2))));
+		m.AddVert(new Vector3(l, t), ((Color32)(this.color)), ((Vector4)(new Vector2(u0 / num, v1 / num2))));
+		m.AddVert(new Vector3(r, t), ((Color32)(this.color)), ((Vector4)(new Vector2(u1 / num, v1 / num2))));
+		m.AddVert(new Vector3(r, b), ((Color32)(this.color)), ((Vector4)(new Vector2(u1 / num, v0 / num2))));
 		m.AddTriangle(currentVertCount, currentVertCount + 1, currentVertCount + 2);
 		m.AddTriangle(currentVertCount, currentVertCount + 2, currentVertCount + 3);
 	}

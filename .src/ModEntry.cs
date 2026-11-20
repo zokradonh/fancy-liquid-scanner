@@ -25,10 +25,8 @@ public sealed class ModEntry : IMod
 
 	public void Init(ModManifest manifest)
 	{
-		//IL_0006: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0010: Expected O, but got Unknown
 		bootstrap = new GameObject("BetterLiquidScanner.Startup");
-		Object.DontDestroyOnLoad((Object)(object)bootstrap);
+		Object.DontDestroyOnLoad(bootstrap);
 		bootstrap.AddComponent<ScannerStartup>();
 		Debug.Log((object)"[BetterLiquidScannerDrops] Initialized (based on Better Liquid Scanner 1.2.2)");
 	}
@@ -43,22 +41,22 @@ public sealed class ModEntry : IMod
 	{
 		Enabled = false;
 		LocalizationSettings.SelectedLocaleChanged -= L10n.OnLabelLocaleChanged;
-		if ((Object)(object)bootstrap != (Object)null)
+		if (bootstrap != null)
 		{
-			Object.Destroy((Object)(object)bootstrap);
+			Object.Destroy(bootstrap);
 		}
 		Restore();
 	}
 
 	internal static void Refresh(ChemScannerUIManager owner)
 	{
-		if (!Enabled || faulted || (Object)(object)owner == (Object)null || (Object)(object)owner.panel == (Object)null || !owner.panel.activeInHierarchy)
+		if (!Enabled || faulted || owner == null || owner.panel == null || !owner.panel.activeInHierarchy)
 		{
 			return;
 		}
 		try
 		{
-			if ((Object)(object)chemOwner != (Object)(object)owner || chemPanel == null || !chemPanel.IsAlive)
+			if (chemOwner != owner || chemPanel == null || !chemPanel.IsAlive)
 			{
 				chemPanel?.Dispose();
 				chemOwner = owner;
@@ -74,13 +72,13 @@ public sealed class ModEntry : IMod
 
 	internal static void Refresh(WaterScannerUIManager owner)
 	{
-		if (!Enabled || faulted || (Object)(object)owner == (Object)null || (Object)(object)owner.panel == (Object)null || !owner.panel.activeInHierarchy)
+		if (!Enabled || faulted || owner == null || owner.panel == null || !owner.panel.activeInHierarchy)
 		{
 			return;
 		}
 		try
 		{
-			if ((Object)(object)waterOwner != (Object)(object)owner || waterPanel == null || !waterPanel.IsAlive)
+			if (waterOwner != owner || waterPanel == null || !waterPanel.IsAlive)
 			{
 				waterPanel?.Dispose();
 				waterOwner = owner;

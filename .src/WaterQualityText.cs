@@ -22,22 +22,22 @@ internal sealed class WaterQualityText : IDisposable
 		internal ResultText(TextMeshProUGUI text)
 		{
 			target = text;
-			if (!((Object)(object)target == (Object)null))
+			if (!(target == null))
 			{
-				originalRichText = ((TMP_Text)target).richText;
-				originalOverrideColorTags = ((TMP_Text)target).overrideColorTags;
+				originalRichText = target.richText;
+				originalOverrideColorTags = target.overrideColorTags;
 			}
 		}
 
 		internal void Apply(string hexColor, int fontSize, bool translateLabel = false)
 		{
-			if ((Object)(object)target == (Object)null)
+			if (target == null)
 			{
 				return;
 			}
-			if (coloredText == null || ((TMP_Text)target).text != coloredText)
+			if (coloredText == null || target.text != coloredText)
 			{
-				nativeText = StripGradeWrapper(((TMP_Text)target).text);
+				nativeText = StripGradeWrapper(target.text);
 			}
 			string text = nativeText ?? string.Empty;
 			int num = text.IndexOf('\n');
@@ -58,25 +58,25 @@ internal sealed class WaterQualityText : IDisposable
 					text2 = "<size=" + fontSize + ">" + text2 + "</size>";
 				}
 				coloredText = text.Substring(0, num + 1) + text2;
-				((TMP_Text)target).richText = true;
-				((TMP_Text)target).overrideColorTags = false;
-				((TMP_Text)target).text = coloredText;
+				target.richText = true;
+				target.overrideColorTags = false;
+				target.text = coloredText;
 			}
 			else
 			{
-				((TMP_Text)target).richText = originalRichText;
-				((TMP_Text)target).overrideColorTags = originalOverrideColorTags;
-				((TMP_Text)target).text = text;
+				target.richText = originalRichText;
+				target.overrideColorTags = originalOverrideColorTags;
+				target.text = text;
 			}
 		}
 
 		internal void Restore()
 		{
-			if (!((Object)(object)target == (Object)null))
+			if (!(target == null))
 			{
-				((TMP_Text)target).text = ((coloredText != null && ((TMP_Text)target).text == coloredText) ? nativeText : StripGradeWrapper(((TMP_Text)target).text));
-				((TMP_Text)target).richText = originalRichText;
-				((TMP_Text)target).overrideColorTags = originalOverrideColorTags;
+				target.text = ((coloredText != null && target.text == coloredText) ? nativeText : StripGradeWrapper(target.text));
+				target.richText = originalRichText;
+				target.overrideColorTags = originalOverrideColorTags;
 				coloredText = null;
 			}
 		}

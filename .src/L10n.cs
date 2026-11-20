@@ -225,9 +225,7 @@ internal static class L10n
 
 	internal static void OnLabelLocaleChanged(Locale locale)
 	{
-		//IL_000a: Unknown result type (might be due to invalid IL or missing references)
-		//IL_000f: Unknown result type (might be due to invalid IL or missing references)
-		if ((Object)(object)locale != (Object)null)
+		if (locale != null)
 		{
 			LocaleIdentifier identifier = locale.Identifier;
 			SetLabelLocale(identifier.Code);
@@ -249,21 +247,6 @@ internal static class L10n
 
 	public static string LiquidName(Liquid liquid)
 	{
-		//IL_0078: Unknown result type (might be due to invalid IL or missing references)
-		//IL_007d: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0091: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0097: Invalid comparison between Unknown and I4
-		//IL_00ac: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00b1: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00be: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00c4: Invalid comparison between Unknown and I4
-		//IL_00e8: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00ed: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0138: Unknown result type (might be due to invalid IL or missing references)
-		//IL_013f: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0144: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0159: Unknown result type (might be due to invalid IL or missing references)
-		//IL_015f: Invalid comparison between Unknown and I4
 		if (liquid == null)
 		{
 			return string.Empty;
@@ -295,14 +278,14 @@ internal static class L10n
 				return result;
 			}
 			AsyncOperationHandle<Locale> selectedLocaleAsync = LocalizationSettings.SelectedLocaleAsync;
-			if (!selectedLocaleAsync.IsDone || (int)selectedLocaleAsync.Status != 1 || (Object)(object)selectedLocaleAsync.Result == (Object)null)
+			if (!selectedLocaleAsync.IsDone || (int)selectedLocaleAsync.Status != 1 || selectedLocaleAsync.Result == null)
 			{
 				return result;
 			}
 			Locale result2 = selectedLocaleAsync.Result;
 			LocaleIdentifier identifier = result2.Identifier;
 			locale = identifier.Code;
-			if ((Object)(object)cachedLocale != (Object)(object)result2)
+			if (cachedLocale != result2)
 			{
 				NameCache.Clear();
 				cachedLocale = result2;
@@ -316,7 +299,7 @@ internal static class L10n
 			{
 				return result;
 			}
-			if ((int)tableAsync.Status != 1 || (Object)(object)tableAsync.Result == (Object)null)
+			if ((int)tableAsync.Status != 1 || tableAsync.Result == null)
 			{
 				TranslationFailed(locale, "Mechanic table unavailable.");
 				return result;
@@ -351,18 +334,6 @@ internal static class L10n
 
 	internal static string SavedName(string tableName, string key, string original)
 	{
-		//IL_000b: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0010: Unknown result type (might be due to invalid IL or missing references)
-		//IL_001c: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0022: Invalid comparison between Unknown and I4
-		//IL_0037: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0047: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0073: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0079: Unknown result type (might be due to invalid IL or missing references)
-		//IL_007e: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0080: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0086: Unknown result type (might be due to invalid IL or missing references)
-		//IL_008b: Unknown result type (might be due to invalid IL or missing references)
 		if (string.IsNullOrEmpty(original))
 		{
 			return original;
@@ -377,14 +348,14 @@ internal static class L10n
 			ILocalesProvider availableLocales = LocalizationSettings.AvailableLocales;
 			Locale locale = availableLocales.GetLocale(((LocaleIdentifier)("zh")));
 			Locale locale2 = availableLocales.GetLocale(((LocaleIdentifier)("en")));
-			if ((Object)(object)locale == (Object)null || (Object)(object)locale2 == (Object)null)
+			if (locale == null || locale2 == null)
 			{
 				return original;
 			}
 			LocalizedStringDatabase stringDatabase = LocalizationSettings.StringDatabase;
 			AsyncOperationHandle<StringTable> tableAsync = ((LocalizedDatabase<StringTable, StringTableEntry>)(object)stringDatabase).GetTableAsync(((TableReference)(tableName)), locale);
 			AsyncOperationHandle<StringTable> tableAsync2 = ((LocalizedDatabase<StringTable, StringTableEntry>)(object)stringDatabase).GetTableAsync(((TableReference)(tableName)), locale2);
-			if (!tableAsync.IsDone || !tableAsync2.IsDone || (Object)(object)tableAsync.Result == (Object)null || (Object)(object)tableAsync2.Result == (Object)null)
+			if (!tableAsync.IsDone || !tableAsync2.IsDone || tableAsync.Result == null || tableAsync2.Result == null)
 			{
 				return original;
 			}
