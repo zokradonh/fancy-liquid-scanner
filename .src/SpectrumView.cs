@@ -106,9 +106,9 @@ internal sealed class SpectrumView
 
 	private const float ChartHeight = 92f;
 
-	private const float ZoneLabelHeight = 12f;
+	private const float ZoneLabelHeight = 16f;
 
-	private const float Gutter = 16f;
+	private const float Gutter = 22f;
 
 	private const float PlotTop = 10f;
 
@@ -116,11 +116,11 @@ internal sealed class SpectrumView
 
 	private const float TempGap = 6f;
 
-	private const float TempHeader = 13f;
+	private const float TempHeader = 17f;
 
 	private const float StripHeight = 18f;
 
-	private const float EventLine = 12f;
+	private const float EventLine = 15f;
 
 	private const int MaxEvents = 5;
 
@@ -208,22 +208,30 @@ internal sealed class SpectrumView
 		ScannerPanel.TopLeft(hitRoot, 0f, 0f, Width, ChartHeight);
 		for (int i = 0; i < gridLabels.Length; i++)
 		{
-			gridLabels[i] = makeText(root, "Grid" + i, 9f, LabelColor, TextAlignmentOptions.Left);
+			gridLabels[i] = Loose(makeText(root, "Grid" + i, 10f, LabelColor, TextAlignmentOptions.Left));
 		}
 		for (int j = 0; j < zoneLabels.Length; j++)
 		{
-			zoneLabels[j] = makeText(root, "Zone" + j, 9f, ScannerPanel.KindColor(ZoneOrder[j]), TextAlignmentOptions.Left);
+			zoneLabels[j] = Loose(makeText(root, "Zone" + j, 11f, ScannerPanel.KindColor(ZoneOrder[j]), TextAlignmentOptions.Left));
 		}
-		tempTitle = makeText(root, "TempTitle", 10f, LabelColor, TextAlignmentOptions.Left);
-		tempValue = makeText(root, "TempValue", 10f, ChlorineColor, TextAlignmentOptions.Right);
+		tempTitle = Loose(makeText(root, "TempTitle", 12f, LabelColor, TextAlignmentOptions.Left));
+		tempValue = Loose(makeText(root, "TempValue", 12f, ChlorineColor, TextAlignmentOptions.Right));
 		RectTransform stripRect = ScannerPanel.Child("TempStrip", root);
 		ScannerPanel.TopLeft(stripRect, 0f, 0f, Width, StripHeight);
 		strip = stripRect.gameObject.AddComponent<QuadGraphic>();
 		strip.raycastTarget = false;
 		for (int k = 0; k < eventLines.Length; k++)
 		{
-			eventLines[k] = makeText(root, "TempEvent" + k, 10f, LabelColor, TextAlignmentOptions.Left);
+			eventLines[k] = Loose(makeText(root, "TempEvent" + k, 11f, LabelColor, TextAlignmentOptions.Left));
 		}
+	}
+
+	/// <summary>The scanner's text factory ellipsizes; a line that is a bit too short for the game font then
+	/// vanishes completely. Spectrum labels are small and placed by hand, so let them overflow instead.</summary>
+	private static TextMeshProUGUI Loose(TextMeshProUGUI text)
+	{
+		text.overflowMode = TextOverflowModes.Overflow;
+		return text;
 	}
 
 	internal void SetVisible(bool visible)
@@ -265,7 +273,7 @@ internal sealed class SpectrumView
 			}
 			TextMeshProUGUI label = gridLabels[g];
 			label.text = (GridLines[g] >= 1.0) ? GridLines[g].ToString("0") : L10n.Number(GridLines[g], 1).Substring(1);
-			ScannerPanel.TopLeft(label.rectTransform, Width - Gutter, 0f - y + 6f, Gutter - 2f, 12f);
+			ScannerPanel.TopLeft(label.rectTransform, Width - Gutter + 2f, 0f - y + 8f, Gutter, 16f);
 		}
 		// Category bars under the baseline + labels underneath the chart.
 		float labelCursor = 0f;

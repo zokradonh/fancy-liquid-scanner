@@ -339,6 +339,28 @@ internal sealed class ScannerPanel : IDisposable
 
 	private static readonly ConfigEntry<bool> spectrumSetting;
 
+	private static readonly ConfigEntry<bool> slimCasingSetting;
+
+	private const float SlimLining = 8f;
+
+	private const float SlimInset = 16f;
+
+	private const float SlimTopBar = 44f;
+
+	private RectTransform slimCasing;
+
+	private RectTransform closeRect;
+
+	private RectTransform gearRect;
+
+	private RectState closeClassic;
+
+	private RectState gearClassic;
+
+	private Vector2 settingsClassicPosition;
+
+	private bool SlimCasing => slimCasingSetting.Value;
+
 	private SpectrumView spectrum;
 
 	private readonly List<TextMeshProUGUI> groupHeaders = new List<TextMeshProUGUI>();
@@ -680,6 +702,24 @@ internal sealed class ScannerPanel : IDisposable
 		pixelPanelGraphic2.RoundedRadius = 44f;
 		((Graphic)pixelPanelGraphic2).raycastTarget = false;
 		((Component)screenExtension).gameObject.SetActive(false);
+		slimCasing = Own("SlimCasing", (Transform)(object)vanillaPanel);
+		((Transform)slimCasing).SetSiblingIndex(1);
+		if ((Object)(object)water != (Object)null)
+		{
+			PixelPanelGraphic waterCasing = ((Component)slimCasing).gameObject.AddComponent<PixelPanelGraphic>();
+			waterCasing.RoundedRadius = 54f;
+			((Graphic)waterCasing).color = new Color32(103, 167, 165, byte.MaxValue);
+			waterCasing.BorderColor = new Color32(57, 119, 117, byte.MaxValue);
+			((Graphic)waterCasing).raycastTarget = true;
+		}
+		else
+		{
+			SettingsCasingGraphic chemCasing = ((Component)slimCasing).gameObject.AddComponent<SettingsCasingGraphic>();
+			chemCasing.Source = originalChemicalImage.sprite;
+			((Graphic)chemCasing).color = Color.white;
+			((Graphic)chemCasing).raycastTarget = true;
+		}
+		((Component)slimCasing).gameObject.SetActive(false);
 		PixelPanelGraphic pixelPanelGraphic3 = ((Component)screen).gameObject.AddComponent<PixelPanelGraphic>();
 		pixelPanelGraphic3.RoundedRadius = 32f;
 		((Graphic)pixelPanelGraphic3).color = ScreenColor;
@@ -1235,7 +1275,13 @@ internal sealed class ScannerPanel : IDisposable
 			Remember(val);
 			val.anchoredPosition += new Vector2(-8f, -6f);
 		}
+		closeRect = val;
+		if ((Object)(object)val != (Object)null)
+		{
+			closeClassic = new RectState(val);
+		}
 		RectTransform val2 = Own("SettingsButton", (Transform)(object)vanillaPanel);
+		gearRect = val2;
 		Vector2 val3 = default(Vector2);
 		val3 = new Vector2(1f, 1f);
 		val2.anchorMax = val3;
@@ -1283,6 +1329,8 @@ internal sealed class ScannerPanel : IDisposable
 		float num = (width - rect.width) * 0.5f + 16f;
 		settingsPanel.anchoredPosition = new Vector2(num, ((Object)(object)chem != (Object)null) ? (-110f) : (-220f));
 		settingsPanel.sizeDelta = new Vector2(220f, 510f);
+		settingsClassicPosition = settingsPanel.anchoredPosition;
+		gearClassic = new RectState(val2);
 		RectTransform val5 = Child("NativeCasing", (Transform)(object)settingsPanel);
 		Center(val5, 110f, -255f, 252f, 542f);
 		val5.anchoredPosition = Vector2.zero;
@@ -1802,7 +1850,7 @@ internal sealed class ScannerPanel : IDisposable
 		float num = (hasBottomAction ? 0f : 70f);
 		float num2 = (((Object)(object)chem != (Object)null && !flag) ? 65f : 0f);
 		int num3 = Mathf.Clamp(rowCount, 2, 6);
-		string text = fixedHeightSetting.Value + "|" + ShellHeight + "|" + hasBottomAction + "|" + flag + "|" + FontSize + "|" + RowSpacing + "|" + ShowLegend + "|" + ShowBars + "|" + pinnedCount + "|" + rowCount + "|" + legendMask + "|" + barLeft + "|" + ((TMP_Text)orderLabel).text + "|" + string.Join("|", ((TMP_Text)legend[0]).text, ((TMP_Text)legend[1]).text, ((TMP_Text)legend[2]).text, ((TMP_Text)legend[3]).text) + "|" + ((Object)((TMP_Text)template).font).GetInstanceID() + "|" + ShowSpectrum + "|" + spectrumHeight + "|" + listHeight;
+		string text = fixedHeightSetting.Value + "|" + ShellHeight + "|" + hasBottomAction + "|" + flag + "|" + FontSize + "|" + RowSpacing + "|" + ShowLegend + "|" + ShowBars + "|" + pinnedCount + "|" + rowCount + "|" + legendMask + "|" + barLeft + "|" + ((TMP_Text)orderLabel).text + "|" + string.Join("|", ((TMP_Text)legend[0]).text, ((TMP_Text)legend[1]).text, ((TMP_Text)legend[2]).text, ((TMP_Text)legend[3]).text) + "|" + ((Object)((TMP_Text)template).font).GetInstanceID() + "|" + ShowSpectrum + "|" + spectrumHeight + "|" + listHeight + "|" + SlimCasing;
 		if (layoutKey == text)
 		{
 			return;
@@ -2019,18 +2067,92 @@ internal sealed class ScannerPanel : IDisposable
 		//IL_010d: Unknown result type (might be due to invalid IL or missing references)
 		((Component)screenLining).gameObject.SetActive(true);
 		bool hasBottomAction = HasBottomAction;
-		Center(screenLining, screen.anchoredPosition.x, screen.anchoredPosition.y - (hasBottomAction ? 6f : 0f), screen.sizeDelta.x + (((Object)(object)water != (Object)null) ? 48f : 44f), screen.sizeDelta.y + (hasBottomAction ? 64f : 52f));
+		PixelPanelGraphic lining = ((Component)screenLining).GetComponent<PixelPanelGraphic>();
+		float liningRadius = (SlimCasing ? 40f : 56f);
+		if (lining.RoundedRadius != liningRadius)
+		{
+			lining.RoundedRadius = liningRadius;
+			((Graphic)lining).SetVerticesDirty();
+		}
+		float side = (SlimCasing ? (SlimLining * 2f) : (((Object)(object)water != (Object)null) ? 48f : 44f));
+		float vertical = (SlimCasing ? (SlimLining * 2f) : 52f);
+		Center(screenLining, screen.anchoredPosition.x, screen.anchoredPosition.y - (hasBottomAction ? 6f : 0f), screen.sizeDelta.x + side, screen.sizeDelta.y + (hasBottomAction ? 64f : vertical));
 		if (hasBottomAction)
 		{
-			float num = screen.anchoredPosition.y + screen.sizeDelta.y * 0.5f + 26f;
+			float num = screen.anchoredPosition.y + screen.sizeDelta.y * 0.5f + (SlimCasing ? SlimLining : 26f);
 			Rect rect = vanillaPanel.rect;
 			float num2 = (0f - rect.height) * 0.5f + 34f;
-			Center(screenLining, 0f, (num + num2) * 0.5f, screen.sizeDelta.x + (((Object)(object)water != (Object)null) ? 48f : 44f), num - num2);
+			Center(screenLining, 0f, (num + num2) * 0.5f, screen.sizeDelta.x + side, num - num2);
 		}
 		PixelPanelGraphic component = ((Component)screenExtension).GetComponent<PixelPanelGraphic>();
 		component.RoundedRadius = 44f;
 		((Graphic)component).SetVerticesDirty();
 		Center(screenExtension, screen.anchoredPosition.x, screen.anchoredPosition.y, screen.sizeDelta.x + 24f, screen.sizeDelta.y + 24f);
+		((Component)screenExtension).gameObject.SetActive(!SlimCasing);
+		LayoutCasing();
+	}
+
+	/// <summary>
+	/// Slim mode: hide the stretched device sprite and wrap the screen in the same thin casing the settings panel
+	/// uses (sprite-cut for the chemical scanner, teal pixel panel for the water scanner). Close and settings
+	/// buttons move onto the casing's top bar; the settings panel docks next to the casing.
+	/// </summary>
+	private void LayoutCasing()
+	{
+		bool slim = SlimCasing;
+		RectTransform art = (((Object)(object)waterArt != (Object)null) ? waterArt : chemicalArt);
+		if ((Object)(object)art != (Object)null)
+		{
+			((Component)art).gameObject.SetActive(!slim);
+		}
+		((Component)slimCasing).gameObject.SetActive(slim);
+		if (!slim)
+		{
+			closeClassic?.Restore();
+			gearClassic?.Restore();
+			if ((Object)(object)settingsPanel != (Object)null)
+			{
+				settingsPanel.anchoredPosition = new Vector2(settingsClassicPosition.x, ((Object)(object)water != (Object)null) ? settingsPanel.anchoredPosition.y : settingsClassicPosition.y);
+			}
+			return;
+		}
+		Vector2 liningCenter = screenLining.anchoredPosition;
+		Vector2 liningSize = screenLining.sizeDelta;
+		float left = liningCenter.x - liningSize.x * 0.5f - SlimInset;
+		float right = liningCenter.x + liningSize.x * 0.5f + SlimInset;
+		float bottom = liningCenter.y - liningSize.y * 0.5f - SlimInset;
+		float top = liningCenter.y + liningSize.y * 0.5f + SlimInset + SlimTopBar;
+		Center(slimCasing, (left + right) * 0.5f, (top + bottom) * 0.5f, right - left, top - bottom);
+		((Graphic)((Component)slimCasing).GetComponent<MaskableGraphic>()).SetVerticesDirty();
+		float buttonY = top - 10f;
+		float x = right - 14f;
+		if ((Object)(object)closeRect != (Object)null)
+		{
+			PlaceTopRight(closeRect, x, buttonY);
+			x -= closeRect.rect.width + 8f;
+		}
+		if ((Object)(object)gearRect != (Object)null)
+		{
+			PlaceTopRight(gearRect, x, buttonY);
+		}
+		if ((Object)(object)settingsPanel != (Object)null)
+		{
+			Rect panelRect = vanillaPanel.rect;
+			float sx = right + 12f - panelRect.width * 0.5f;
+			float sy = (((Object)(object)water != (Object)null) ? settingsPanel.anchoredPosition.y : (top - panelRect.height * 0.5f));
+			settingsPanel.anchoredPosition = new Vector2(sx, sy);
+		}
+	}
+
+	private static void PlaceTopRight(RectTransform rect, float x, float y)
+	{
+		Vector2 size = rect.rect.size;
+		Vector2 center = new Vector2(0.5f, 0.5f);
+		rect.anchorMin = center;
+		rect.anchorMax = center;
+		rect.pivot = new Vector2(1f, 1f);
+		rect.sizeDelta = size;
+		rect.anchoredPosition = new Vector2(x, y);
 	}
 
 	private void PositionLine(string name, float x, float y, float width, float height)
@@ -2464,6 +2586,7 @@ internal sealed class ScannerPanel : IDisposable
 		fixedHeightSetting = settingsConfig.Define("fixed_shell_height", false, "Display", (Func<string>)(() => L10n.T("fixed_height")), (Func<string>)null, false);
 		shellHeightSetting = settingsConfig.Define("shell_height", 714, "Display", (Func<string>)(() => L10n.T("shell_height")), (int?)620, (int?)1000, (Func<string>)null, false);
 		spacingSetting = settingsConfig.Define("component_row_spacing", 100, "Display", (Func<string>)(() => L10n.T("row_spacing")), (int?)70, (int?)150, (Func<string>)null, false);
+		slimCasingSetting = settingsConfig.Define("slim_casing", true, "Display", (Func<string>)(() => L10n.T("slim_casing")), (Func<string>)null, false);
 		spectrumSetting = settingsConfig.Define("show_spectrum", true, "Display", (Func<string>)(() => L10n.T("show_spectrum")), (Func<string>)null, false);
 		legendSetting = settingsConfig.Define("show_legend", false, "Display", (Func<string>)(() => L10n.T("show_legend")), (Func<string>)null, false);
 	}
