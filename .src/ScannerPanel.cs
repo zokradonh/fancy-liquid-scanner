@@ -379,6 +379,12 @@ internal sealed class ScannerPanel : IDisposable
 
 	private bool ShowSpectrum => spectrumSetting.Value;
 
+	/// <summary>Height of the "Composition" heading row with the sort button; the spectrum view drops it.</summary>
+	private float HeadingHeight => ShowSpectrum ? 0f : 24f;
+
+	/// <summary>Space saved by dropping the heading; the shell shrinks by this, the row area keeps its size.</summary>
+	private float HeadingSaved => 24f - HeadingHeight;
+
 	/// <summary>Per-row bars only in the classic view; the spectrum replaces them.</summary>
 	private bool RowBars => ShowBars && !ShowSpectrum;
 
@@ -772,6 +778,11 @@ internal sealed class ScannerPanel : IDisposable
 			return;
 		}
 		latest = snapshot;
+		if (ShowSpectrum)
+		{
+			// No sort button in the spectrum view: grouped by category, largest first.
+			descending = true;
+		}
 		if (!pinsLoaded)
 		{
 			pinsLoaded = true;
@@ -925,6 +936,8 @@ internal sealed class ScannerPanel : IDisposable
 		}
 		barsToggle.SetIsOnWithoutNotify(ShowBars);
 		heading.text = L10n.T("composition_title");
+		heading.gameObject.SetActive(!ShowSpectrum);
+		order.gameObject.SetActive(!ShowSpectrum);
 		orderLabel.text = L10n.T(descending ? "order_desc" : "order_original");
 		emptyLabel.text = L10n.T("empty");
 		emptyLabel.gameObject.SetActive(list.Count == 0);
@@ -948,6 +961,7 @@ internal sealed class ScannerPanel : IDisposable
 		if (ShowSpectrum)
 		{
 			spectrum.SetVisible(true);
+			spectrum.SetTop(HeadingHeight);
 			spectrum.Render(snapshot, ReadTemperature(val), pins);
 			spectrumHeight = spectrum.Height;
 		}
@@ -1626,7 +1640,7 @@ internal sealed class ScannerPanel : IDisposable
 		float num5 = ((water != null) ? 804f : 744f) + spectrumHeight;
 		float num6 = 220f;
 		float num7 = (ShowSpectrum ? Mathf.Clamp(listHeight, 2f * RowHeight, 6f * RowHeight + (float)groupCount * HeaderHeight + ((pinnedCount > 0) ? 6f : 0f)) : ((float)num3 * RowHeight + ((pinnedCount > 0) ? 6f : 0f)));
-		float num8 = ((chem != null) ? 451f : 549f) + num7 + (ShowLegend ? 36f : 0f) + (flag ? 65f : 0f) - num + spectrumHeight;
+		float num8 = ((chem != null) ? 451f : 549f) + num7 + (ShowLegend ? 36f : 0f) + (flag ? 65f : 0f) - num + spectrumHeight - HeadingSaved;
 		float num9 = (fixedHeightSetting.Value ? ((float)ShellHeight) : Mathf.Clamp(num8, num4, num5));
 		if (fixedHeightSetting.Value && water != null)
 		{
@@ -1641,7 +1655,7 @@ internal sealed class ScannerPanel : IDisposable
 			chemicalArt.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, num9 - num11 - num12);
 			chemicalArt.anchoredPosition = new Vector2(0f, (num11 - num12) * 0.5f);
 		}
-		viewHeight = ((chem != null) ? (180f + num + num2 + num10) : (num9 - 549f + num)) - spectrumHeight;
+		viewHeight = ((chem != null) ? (180f + num + num2 + num10) : (num9 - 549f + num)) - spectrumHeight + HeadingSaved;
 		screenExtension.gameObject.SetActive(true);
 		if (chem != null)
 		{
@@ -1661,7 +1675,7 @@ internal sealed class ScannerPanel : IDisposable
 		num13 = Mathf.Clamp(num13, 32f, 180f);
 		TopLeft(order, 320f - num13, 0f, num13, 20f);
 		TopLeft(heading.rectTransform, 0f, 0f, 312f - num13, 20f);
-		float y = -24f - spectrumHeight - viewHeight - 2f;
+		float y = 0f - HeadingHeight - spectrumHeight - viewHeight - 2f;
 		int legendLines = 0;
 		List<int> lineItems = new List<int>();
 		float[] widths = new float[legend.Length];
@@ -1719,7 +1733,7 @@ internal sealed class ScannerPanel : IDisposable
 			float num16 = viewHeight;
 			float num17 = num9 * 0.5f - ((water != null) ? 365f : 294f);
 			float num18 = (0f - num9) * 0.5f + 114f;
-			viewHeight = Mathf.Max(0f, num17 - num18 - 18f - (float)legendLines * 18f - spectrumHeight);
+			viewHeight = Mathf.Max(0f, num17 - num18 - 18f - (float)legendLines * 18f - spectrumHeight + HeadingSaved);
 			float num19 = viewHeight - num16;
 			for (int l = 0; l < legend.Length; l++)
 			{
@@ -1738,8 +1752,8 @@ internal sealed class ScannerPanel : IDisposable
 		pinDivider.SetParent(content, false);
 		pinDivider.gameObject.SetActive(num20 > 0f);
 		TopLeft(pinDivider, 18f, (float)(-pinnedCount) * RowHeight - 2f, viewWidth - 18f, 1f);
-		TopLeft(viewport, 0f, -24f - spectrumHeight, viewWidth, viewHeight);
-		TopLeft((RectTransform)scroll.verticalScrollbar.transform, 314f, -24f - spectrumHeight, 6f, viewHeight);
+		TopLeft(viewport, 0f, 0f - HeadingHeight - spectrumHeight, viewWidth, viewHeight);
+		TopLeft((RectTransform)scroll.verticalScrollbar.transform, 314f, 0f - HeadingHeight - spectrumHeight, 6f, viewHeight);
 		scroll.verticalScrollbar.gameObject.SetActive(flag3);
 		foreach (RowView row in rows)
 		{
@@ -1754,7 +1768,7 @@ internal sealed class ScannerPanel : IDisposable
 		}
 		if (water != null)
 		{
-			float num21 = 24f + spectrumHeight + viewHeight + 2f + (float)legendLines * 18f;
+			float num21 = HeadingHeight + spectrumHeight + viewHeight + 2f + (float)legendLines * 18f;
 			float num22 = 127f + num21 + 8f;
 			float num23 = num9 * 0.5f - num6;
 			vanillaPanel.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, num9);

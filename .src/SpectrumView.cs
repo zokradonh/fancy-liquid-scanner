@@ -234,6 +234,11 @@ internal sealed class SpectrumView
 		return text;
 	}
 
+	internal void SetTop(float top)
+	{
+		ScannerPanel.TopLeft(root, 0f, 0f - top, Width, ChartHeight);
+	}
+
 	internal void SetVisible(bool visible)
 	{
 		root.gameObject.SetActive(visible);
