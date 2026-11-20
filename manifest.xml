@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Manifest>
+  <!-- Local variant of "Better Liquid Scanner" (Workshop 3831472187, by rikuvunua), for personal use.
+       Do NOT enable together with the original: both rebuild the same scanner panel. -->
+  <ID>local.better_liquid_scanner_drops</ID>
+  <Name>Better Liquid Scanner (Drops)</Name>
+  <Author>rikuvunua, local edit</Author>
+  <ModVersion>1.2.2.1</ModVersion>
+  <Description>Better Liquid Scanner plus a droplet icon on every evaporative liquid (counts as liquid: the evaporator removes it and the chem finisher refuses dry recipes when the total exceeds 0.1 mL). German labels added.</Description>
+  <GameVersions>
+    <Version>0.46D</Version>
+  </GameVersions>
+  <Prerequisites />
+  <Assemblies>
+    <Assembly>BetterLiquidScannerDrops.dll</Assembly>
+  </Assemblies>
+  <Capabilities />
+</Manifest>
