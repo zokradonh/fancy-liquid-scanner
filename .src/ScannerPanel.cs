@@ -165,13 +165,13 @@ internal sealed class ScannerPanel : IDisposable
 
 	private static readonly Color TrackColor;
 
-	private static readonly Color WaterColor;
+	internal static readonly Color WaterColor;
 
-	private static readonly Color IngredientColor;
+	internal static readonly Color IngredientColor;
 
-	private static readonly Color OtherColor;
+	internal static readonly Color OtherColor;
 
-	private static readonly Color PollutantColor;
+	internal static readonly Color PollutantColor;
 
 	private const float DropWidth = 12f;
 
@@ -337,6 +337,20 @@ internal sealed class ScannerPanel : IDisposable
 
 	private static readonly ConfigEntry<bool> legendSetting;
 
+	private static readonly ConfigEntry<bool> spectrumSetting;
+
+	private SpectrumView spectrum;
+
+	private readonly List<TextMeshProUGUI> groupHeaders = new List<TextMeshProUGUI>();
+
+	/// <summary>Height of the spectrum block above the rows (0 when hidden).</summary>
+	private float spectrumHeight;
+
+	/// <summary>Total height of the row list including pin gap and group headers.</summary>
+	private float listHeight;
+
+	private int groupCount;
+
 	private Toggle legendToggle;
 
 	private TextMeshProUGUI legendLabel;
@@ -355,7 +369,72 @@ internal sealed class ScannerPanel : IDisposable
 
 	private bool disposed;
 
-	private float RowHeight => 30f * (float)FontSize / 13f * (float)RowSpacing / 100f;
+	private float RowHeight => (ShowSpectrum ? 22f : 30f) * (float)FontSize / 13f * (float)RowSpacing / 100f;
+
+	private float HeaderHeight => Mathf.Round(14f * (float)FontSize / 13f);
+
+	private bool ShowSpectrum => spectrumSetting.Value;
+
+	/// <summary>Per-row bars only in the classic view; the spectrum replaces them.</summary>
+	private bool RowBars => ShowBars && !ShowSpectrum;
+
+	internal static Color KindColor(ComponentKind kind)
+	{
+		return kind switch
+		{
+			ComponentKind.Liquid => WaterColor,
+			ComponentKind.Ingredient => IngredientColor,
+			ComponentKind.Pollutant => PollutantColor,
+			_ => OtherColor,
+		};
+	}
+
+	private static int KindRank(ComponentKind kind)
+	{
+		return kind switch
+		{
+			ComponentKind.Liquid => 0,
+			ComponentKind.Pollutant => 1,
+			ComponentKind.Ingredient => 2,
+			_ => 3,
+		};
+	}
+
+	private void TogglePin(string id)
+	{
+		if (string.IsNullOrEmpty(id))
+		{
+			return;
+		}
+		if (!pins.Remove(id))
+		{
+			pins.Add(id);
+		}
+		SavePins();
+		forceOrder = true;
+		layoutKey = null;
+		if (latest != null)
+		{
+			Render(latest);
+		}
+		scroll.verticalNormalizedPosition = 1f;
+	}
+
+	private static double? ReadTemperature(GameItem item)
+	{
+		try
+		{
+			TagState tag = item?.GetTagReadonly("CONTAINER_TEMP_TAG");
+			if (tag != null && tag.IsEnabled())
+			{
+				return tag.GetDouble();
+			}
+		}
+		catch
+		{
+		}
+		return null;
+	}
 
 	private float PercentWidth => 54f * (float)FontSize / 13f;
 
@@ -381,7 +460,7 @@ internal sealed class ScannerPanel : IDisposable
 	{
 		get
 		{
-			if (ShowBars)
+			if (RowBars)
 			{
 				return legendSetting.Value;
 			}
@@ -709,6 +788,7 @@ internal sealed class ScannerPanel : IDisposable
 			AddImage(val4, array[num], raycast: false);
 			legend[num] = Text(val3, "Legend" + num, 9f, BodyTextColor, (TextAlignmentOptions)4097);
 		}
+		spectrum = new SpectrumView(val3, Text, TogglePin);
 		BuildSettings();
 		((Behaviour)template).enabled = false;
 	}
@@ -819,6 +899,14 @@ internal sealed class ScannerPanel : IDisposable
 				}
 				return 1;
 			}
+			if (ShowSpectrum)
+			{
+				int kindOrder = KindRank(a.Kind).CompareTo(KindRank(b.Kind));
+				if (kindOrder != 0)
+				{
+					return kindOrder;
+				}
+			}
 			if (hover.IsHovered && !forceOrder)
 			{
 				int num10 = displayOrder.IndexOf(a.Identifier);
@@ -902,11 +990,60 @@ internal sealed class ScannerPanel : IDisposable
 			num3 = Mathf.Max(num3, num4 + num5);
 		}
 		barLeft = Mathf.Min(174f + (float)(FontSize - 13) * 5f, num3 + 4f + 18f);
+		if (ShowSpectrum)
+		{
+			spectrum.SetVisible(true);
+			spectrum.Render(snapshot, ReadTemperature(val), pins);
+			spectrumHeight = spectrum.Height;
+		}
+		else
+		{
+			spectrum.SetVisible(false);
+			spectrumHeight = 0f;
+		}
+		float[] rowY = new float[list.Count];
+		List<(ComponentKind Kind, float Y)> headers = new List<(ComponentKind, float)>();
+		float listY = 0f;
+		ComponentKind? lastKind = null;
+		for (int r = 0; r < list.Count; r++)
+		{
+			bool pinnedRow = r < pinnedCount;
+			if (!pinnedRow && r == pinnedCount && pinnedCount > 0)
+			{
+				listY += 6f;
+			}
+			if (ShowSpectrum && !pinnedRow && list[r].Kind != lastKind)
+			{
+				headers.Add((list[r].Kind, listY));
+				listY += HeaderHeight;
+				lastKind = list[r].Kind;
+			}
+			rowY[r] = listY;
+			listY += RowHeight;
+		}
+		listHeight = listY;
+		groupCount = headers.Count;
 		Layout(list.Count, num2);
+		while (groupHeaders.Count < headers.Count)
+		{
+			groupHeaders.Add(Text(content, "GroupHeader" + groupHeaders.Count, 10f, BodyTextColor, (TextAlignmentOptions)4097));
+		}
+		for (int h = 0; h < groupHeaders.Count; h++)
+		{
+			TextMeshProUGUI header = groupHeaders[h];
+			((Component)header).gameObject.SetActive(h < headers.Count);
+			if (h < headers.Count)
+			{
+				((TMP_Text)header).text = SpectrumView.ZoneName(headers[h].Kind);
+				((TMP_Text)header).fontSize = Mathf.Max(9, FontSize - 3);
+				((Graphic)header).color = KindColor(headers[h].Kind);
+				TopLeft(((TMP_Text)header).rectTransform, 18f, 0f - headers[h].Y, viewWidth - 18f, HeaderHeight);
+			}
+		}
 		PositionEffects();
 		PositionAction(((Object)(object)chem != (Object)null) ? chem.matchButton : water.matchButton);
 		PositionAction(((Object)(object)chem != (Object)null) ? chem.confrontButton : water.confrontButton);
-		scrollHint.tooltipText = (((float)list.Count * RowHeight > viewHeight) ? L10n.T("scroll_hint") : string.Empty);
+		scrollHint.tooltipText = ((listHeight > viewHeight) ? L10n.T("scroll_hint") : string.Empty);
 		waterQualityText.Refresh(val, (Object)(object)chem == (Object)null || val == null || !val.IsTag("CHEM_ITEM_TAG"), FontSize);
 		if ((Object)(object)chem != (Object)null)
 		{
@@ -943,19 +1080,30 @@ internal sealed class ScannerPanel : IDisposable
 				ComponentRow componentRow = list[num6];
 				bool flag = num6 < pinnedCount;
 				((Transform)rowView.Root).SetParent((Transform)(object)content, false);
-				TopLeft(rowView.Root, 0f, (float)(-num6) * RowHeight - ((!flag && pinnedCount > 0) ? 6f : 0f), viewWidth, RowHeight);
+				TopLeft(rowView.Root, 0f, 0f - rowY[num6], viewWidth, RowHeight);
 				rowView.Identifier = componentRow.Identifier;
 				((Graphic)rowView.Pin).color = (flag ? ThemeColor : Color.Lerp(ScreenColor, BodyTextColor, 0.55f));
 				rowView.Pin.Pinned = flag;
 				((Graphic)rowView.Pin).SetVerticesDirty();
 				rowView.PinTooltip.tooltipText = L10n.T(flag ? "unpin" : "pin");
-				((Component)((Component)rowView.Fill).transform.parent).gameObject.SetActive(ShowBars);
+				((Component)((Component)rowView.Fill).transform.parent).gameObject.SetActive(RowBars || ShowSpectrum);
 				TextMeshProUGUI name2 = rowView.Name;
 				float fontSize = (((TMP_Text)rowView.Volume).fontSize = FontSize);
 				((TMP_Text)name2).fontSize = fontSize;
 				((TMP_Text)rowView.Percent).fontSize = FontSize + 1;
 				TopLeft(((Graphic)rowView.Pin).rectTransform, 0f, 0f, 18f, RowHeight);
-				TopLeft((RectTransform)((Component)rowView.Fill).transform.parent, barLeft, (0f - (RowHeight - 8f)) * 0.5f, trackWidth, 8f);
+				RectTransform track = (RectTransform)((Component)rowView.Fill).transform.parent;
+				if (ShowSpectrum)
+				{
+					// Category square instead of a bar: the spectrum already shows the amounts.
+					TopLeft(track, viewWidth - PercentWidth - 8f, Mathf.Round((0f - (RowHeight - 6f)) * 0.5f), 6f, 6f);
+					((Graphic)((Component)track).GetComponent<Image>()).color = KindColor(componentRow.Kind);
+				}
+				else
+				{
+					TopLeft(track, barLeft, (0f - (RowHeight - 8f)) * 0.5f, trackWidth, 8f);
+					((Graphic)((Component)track).GetComponent<Image>()).color = TrackColor;
+				}
 				TopLeft(((TMP_Text)rowView.Percent).rectTransform, viewWidth - PercentWidth, 0f, PercentWidth, RowHeight);
 				((TMP_Text)rowView.Name).text = componentRow.Name;
 				((TMP_Text)rowView.Volume).text = L10n.T("inline_volume", componentRow.VolumeText);
@@ -966,8 +1114,8 @@ internal sealed class ScannerPanel : IDisposable
 				}
 				LayoutRowLabel(rowView);
 				((TMP_Text)rowView.Percent).text = componentRow.PercentText;
-				((Graphic)rowView.Fill).color = ((componentRow.Kind == ComponentKind.Water) ? WaterColor : ((componentRow.Kind == ComponentKind.Ingredient) ? IngredientColor : ((componentRow.Kind == ComponentKind.Pollutant) ? PollutantColor : OtherColor)));
-				((Graphic)rowView.Fill).rectTransform.anchorMax = new Vector2(Mathf.Clamp01((float)componentRow.Fraction), 1f);
+				((Graphic)rowView.Fill).color = KindColor(componentRow.Kind);
+				((Graphic)rowView.Fill).rectTransform.anchorMax = new Vector2(ShowSpectrum ? 1f : Mathf.Clamp01((float)componentRow.Fraction), 1f);
 				rowView.Tooltip.tooltipText = L10n.T("component_tooltip", componentRow.Name, componentRow.VolumeText, componentRow.PercentText) + "\n" + L10n.T("amount_exact", componentRow.AmountUl) + (componentRow.Evaporative ? ("\n" + L10n.T("evap_row_hint")) : string.Empty);
 				rowView.VolumeTooltip.tooltipText = rowView.Tooltip.tooltipText;
 				rowView.PercentTooltip.tooltipText = rowView.Tooltip.tooltipText;
@@ -975,7 +1123,7 @@ internal sealed class ScannerPanel : IDisposable
 		}
 		RectTransform obj = content;
 		Rect rect = viewport.rect;
-		obj.SetSizeWithCurrentAnchors((RectTransform.Axis)1, Mathf.Max(rect.height, (float)list.Count * RowHeight + ((pinnedCount > 0 && pinnedCount < list.Count) ? 6f : 0f)));
+		obj.SetSizeWithCurrentAnchors((RectTransform.Axis)1, Mathf.Max(rect.height, listHeight));
 		if (previousItem != val)
 		{
 			scroll.StopMovement();
@@ -1654,17 +1802,17 @@ internal sealed class ScannerPanel : IDisposable
 		float num = (hasBottomAction ? 0f : 70f);
 		float num2 = (((Object)(object)chem != (Object)null && !flag) ? 65f : 0f);
 		int num3 = Mathf.Clamp(rowCount, 2, 6);
-		string text = fixedHeightSetting.Value + "|" + ShellHeight + "|" + hasBottomAction + "|" + flag + "|" + FontSize + "|" + RowSpacing + "|" + ShowLegend + "|" + ShowBars + "|" + pinnedCount + "|" + rowCount + "|" + legendMask + "|" + barLeft + "|" + ((TMP_Text)orderLabel).text + "|" + string.Join("|", ((TMP_Text)legend[0]).text, ((TMP_Text)legend[1]).text, ((TMP_Text)legend[2]).text, ((TMP_Text)legend[3]).text) + "|" + ((Object)((TMP_Text)template).font).GetInstanceID();
+		string text = fixedHeightSetting.Value + "|" + ShellHeight + "|" + hasBottomAction + "|" + flag + "|" + FontSize + "|" + RowSpacing + "|" + ShowLegend + "|" + ShowBars + "|" + pinnedCount + "|" + rowCount + "|" + legendMask + "|" + barLeft + "|" + ((TMP_Text)orderLabel).text + "|" + string.Join("|", ((TMP_Text)legend[0]).text, ((TMP_Text)legend[1]).text, ((TMP_Text)legend[2]).text, ((TMP_Text)legend[3]).text) + "|" + ((Object)((TMP_Text)template).font).GetInstanceID() + "|" + ShowSpectrum + "|" + spectrumHeight + "|" + listHeight;
 		if (layoutKey == text)
 		{
 			return;
 		}
 		layoutKey = text;
 		float num4 = (((Object)(object)water != (Object)null) ? 620f : 560f);
-		float num5 = (((Object)(object)water != (Object)null) ? 804f : 744f);
+		float num5 = (((Object)(object)water != (Object)null) ? 804f : 744f) + spectrumHeight;
 		float num6 = 220f;
-		float num7 = (float)num3 * RowHeight + ((pinnedCount > 0) ? 6f : 0f);
-		float num8 = (((Object)(object)chem != (Object)null) ? 451f : 549f) + num7 + (ShowLegend ? 36f : 0f) + (flag ? 65f : 0f) - num;
+		float num7 = (ShowSpectrum ? Mathf.Clamp(listHeight, 2f * RowHeight, 6f * RowHeight + (float)groupCount * HeaderHeight + ((pinnedCount > 0) ? 6f : 0f)) : ((float)num3 * RowHeight + ((pinnedCount > 0) ? 6f : 0f)));
+		float num8 = (((Object)(object)chem != (Object)null) ? 451f : 549f) + num7 + (ShowLegend ? 36f : 0f) + (flag ? 65f : 0f) - num + spectrumHeight;
 		float num9 = (fixedHeightSetting.Value ? ((float)ShellHeight) : Mathf.Clamp(num8, num4, num5));
 		if (fixedHeightSetting.Value && (Object)(object)water != (Object)null)
 		{
@@ -1679,7 +1827,7 @@ internal sealed class ScannerPanel : IDisposable
 			chemicalArt.SetSizeWithCurrentAnchors((RectTransform.Axis)1, num9 - num11 - num12);
 			chemicalArt.anchoredPosition = new Vector2(0f, (num11 - num12) * 0.5f);
 		}
-		viewHeight = (((Object)(object)chem != (Object)null) ? (180f + num + num2 + num10) : (num9 - 549f + num));
+		viewHeight = (((Object)(object)chem != (Object)null) ? (180f + num + num2 + num10) : (num9 - 549f + num)) - spectrumHeight;
 		((Component)screenExtension).gameObject.SetActive(true);
 		if ((Object)(object)chem != (Object)null)
 		{
@@ -1699,7 +1847,7 @@ internal sealed class ScannerPanel : IDisposable
 		num13 = Mathf.Clamp(num13, 32f, 180f);
 		TopLeft(order, 320f - num13, 0f, num13, 20f);
 		TopLeft(((TMP_Text)heading).rectTransform, 0f, 0f, 312f - num13, 20f);
-		float y = -24f - viewHeight - 2f;
+		float y = -24f - spectrumHeight - viewHeight - 2f;
 		int legendLines = 0;
 		List<int> lineItems = new List<int>();
 		float[] widths = new float[legend.Length];
@@ -1757,7 +1905,7 @@ internal sealed class ScannerPanel : IDisposable
 			float num16 = viewHeight;
 			float num17 = num9 * 0.5f - (((Object)(object)water != (Object)null) ? 365f : 294f);
 			float num18 = (0f - num9) * 0.5f + 114f;
-			viewHeight = Mathf.Max(0f, num17 - num18 - 18f - (float)legendLines * 18f);
+			viewHeight = Mathf.Max(0f, num17 - num18 - 18f - (float)legendLines * 18f - spectrumHeight);
 			float num19 = viewHeight - num16;
 			for (int l = 0; l < legend.Length; l++)
 			{
@@ -1768,15 +1916,16 @@ internal sealed class ScannerPanel : IDisposable
 			}
 		}
 		float num20 = ((pinnedCount > 0 && pinnedCount < rowCount) ? 6f : 0f);
-		bool flag3 = (float)rowCount * RowHeight + num20 > viewHeight;
+		viewHeight = Mathf.Max(viewHeight, Mathf.Min(listHeight, 2f * RowHeight));
+		bool flag3 = listHeight > viewHeight + 0.5f;
 		viewWidth = 320f - (flag3 ? 14f : 0f);
 		trackWidth = viewWidth - barLeft - 4f - PercentWidth;
 		((Component)pinnedViewport).gameObject.SetActive(false);
 		((Transform)pinDivider).SetParent((Transform)(object)content, false);
 		((Component)pinDivider).gameObject.SetActive(num20 > 0f);
 		TopLeft(pinDivider, 18f, (float)(-pinnedCount) * RowHeight - 2f, viewWidth - 18f, 1f);
-		TopLeft(viewport, 0f, -24f, viewWidth, viewHeight);
-		TopLeft((RectTransform)((Component)scroll.verticalScrollbar).transform, 314f, -24f, 6f, viewHeight);
+		TopLeft(viewport, 0f, -24f - spectrumHeight, viewWidth, viewHeight);
+		TopLeft((RectTransform)((Component)scroll.verticalScrollbar).transform, 314f, -24f - spectrumHeight, 6f, viewHeight);
 		((Component)scroll.verticalScrollbar).gameObject.SetActive(flag3);
 		foreach (RowView row in rows)
 		{
@@ -1791,7 +1940,7 @@ internal sealed class ScannerPanel : IDisposable
 		}
 		if ((Object)(object)water != (Object)null)
 		{
-			float num21 = 24f + viewHeight + 2f + (float)legendLines * 18f;
+			float num21 = 24f + spectrumHeight + viewHeight + 2f + (float)legendLines * 18f;
 			float num22 = 127f + num21 + 8f;
 			float num23 = num9 * 0.5f - num6;
 			vanillaPanel.SetSizeWithCurrentAnchors((RectTransform.Axis)1, num9);
@@ -1969,21 +2118,7 @@ internal sealed class ScannerPanel : IDisposable
 		((Selectable)obj2).targetGraphic = (Graphic)(object)row.Pin;
 		((UnityEvent)obj2.onClick).AddListener((UnityAction)delegate
 		{
-			if (!string.IsNullOrEmpty(row.Identifier))
-			{
-				if (!pins.Remove(row.Identifier))
-				{
-					pins.Add(row.Identifier);
-				}
-				SavePins();
-				forceOrder = true;
-				layoutKey = null;
-				if (latest != null)
-				{
-					Render(latest);
-				}
-				scroll.verticalNormalizedPosition = 1f;
-			}
+			TogglePin(row.Identifier);
 		});
 		return row;
 	}
@@ -1992,7 +2127,7 @@ internal sealed class ScannerPanel : IDisposable
 	{
 		//IL_0035: Unknown result type (might be due to invalid IL or missing references)
 		//IL_005c: Unknown result type (might be due to invalid IL or missing references)
-		float num = (ShowBars ? barLeft : (viewWidth - PercentWidth - 4f));
+		float num = (RowBars ? barLeft : (viewWidth - PercentWidth - (ShowSpectrum ? 12f : 4f)));
 		float num2 = Mathf.Ceil(((TMP_Text)row.Volume).GetPreferredValues(((TMP_Text)row.Volume).text).x) + 2f;
 		bool hasDrop = (Object)(object)row.Drop != (Object)null && ((Component)row.Drop).gameObject.activeSelf;
 		float dropSpace = (hasDrop ? DropWidth : 0f);
@@ -2159,7 +2294,7 @@ internal sealed class ScannerPanel : IDisposable
 		return val;
 	}
 
-	private static RectTransform Child(string name, Transform parent)
+	internal static RectTransform Child(string name, Transform parent)
 	{
 		//IL_001e: Unknown result type (might be due to invalid IL or missing references)
 		//IL_0023: Unknown result type (might be due to invalid IL or missing references)
@@ -2209,7 +2344,7 @@ internal sealed class ScannerPanel : IDisposable
 		rect.sizeDelta = new Vector2(width, height);
 	}
 
-	private static void TopLeft(RectTransform rect, float x, float y, float width, float height)
+	internal static void TopLeft(RectTransform rect, float x, float y, float width, float height)
 	{
 		//IL_0014: Unknown result type (might be due to invalid IL or missing references)
 		//IL_001a: Unknown result type (might be due to invalid IL or missing references)
@@ -2315,7 +2450,7 @@ internal sealed class ScannerPanel : IDisposable
 		PollutantColor = ((Color32)(new Color32((byte)217, (byte)144, (byte)121, byte.MaxValue)));
 		LegendKinds = new ComponentKind[4]
 		{
-			ComponentKind.Water,
+			ComponentKind.Liquid,
 			ComponentKind.Ingredient,
 			ComponentKind.Other,
 			ComponentKind.Pollutant
@@ -2329,6 +2464,7 @@ internal sealed class ScannerPanel : IDisposable
 		fixedHeightSetting = settingsConfig.Define("fixed_shell_height", false, "Display", (Func<string>)(() => L10n.T("fixed_height")), (Func<string>)null, false);
 		shellHeightSetting = settingsConfig.Define("shell_height", 714, "Display", (Func<string>)(() => L10n.T("shell_height")), (int?)620, (int?)1000, (Func<string>)null, false);
 		spacingSetting = settingsConfig.Define("component_row_spacing", 100, "Display", (Func<string>)(() => L10n.T("row_spacing")), (int?)70, (int?)150, (Func<string>)null, false);
+		spectrumSetting = settingsConfig.Define("show_spectrum", true, "Display", (Func<string>)(() => L10n.T("show_spectrum")), (Func<string>)null, false);
 		legendSetting = settingsConfig.Define("show_legend", false, "Display", (Func<string>)(() => L10n.T("show_legend")), (Func<string>)null, false);
 	}
 }

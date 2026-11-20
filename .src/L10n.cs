@@ -18,7 +18,7 @@ internal static class L10n
 	{
 		["composition_title"] = "成分比例",
 		["empty"] = "无成分数据",
-		["legend_water"] = "水",
+		["legend_water"] = "液体",
 		["legend_ingredient"] = "有效成分",
 		["legend_other"] = "其他成分",
 		["legend_pollutant"] = "污染物",
@@ -55,7 +55,7 @@ internal static class L10n
 	{
 		["composition_title"] = "Composition",
 		["empty"] = "No ingredients",
-		["legend_water"] = "Water",
+		["legend_water"] = "Liquid",
 		["legend_ingredient"] = "Active ingredients",
 		["legend_other"] = "Other ingredients",
 		["legend_pollutant"] = "Pollutants",
@@ -85,7 +85,24 @@ internal static class L10n
 		["evap_tooltip"] = "{0}: evaporative liquid\nEvaporator: evaporates it\nChem finisher: blocked when evaporative liquids in the container total > 0.1 mL\nCurrent total: {1} → {2}",
 		["evap_blocks"] = "BLOCKED",
 		["evap_ok"] = "not blocked",
-		["evap_row_hint"] = "Evaporative / liquid"
+		["evap_row_hint"] = "Evaporative / liquid",
+		["show_spectrum"] = "Show spectrum",
+		["temp_title"] = "Temperature",
+		["temp_boil"] = "{0} boils",
+		["temp_microbe_slow"] = "{0}: -20 %/s",
+		["temp_kill"] = "{0}: gone at once",
+		["temp_waste"] = "{0} -> phys. contaminant",
+		["temp_decay"] = "{0} decays",
+		["temp_plant"] = "{0} -> plant matter",
+		["rx_extract"] = "Extraction: {0}",
+		["rx_extract_alcohol"] = "Extraction: {0} (alcohol)",
+		["rx_extract_water"] = "Extraction: {0} (water)",
+		["rx_reaction"] = "Reaction: {0}",
+		["thr_chlorine_over"] = "Chlorine removes it down to 0.7 % ({0} left)",
+		["thr_chlorine_under"] = "Below 0.7 %: chlorine no longer removes it",
+		["thr_fish"] = "Tilapia cleans it down to {0}",
+		["temp_line"] = "{0}: {1}",
+		["pin_click"] = "Click: pin / unpin"
 	};
 
 
@@ -93,7 +110,7 @@ internal static class L10n
 	{
 		["composition_title"] = "Zusammensetzung",
 		["empty"] = "Keine Bestandteile",
-		["legend_water"] = "Wasser",
+		["legend_water"] = "Flüssigkeit",
 		["legend_ingredient"] = "Wirkstoffe",
 		["legend_other"] = "Sonstige",
 		["legend_pollutant"] = "Schadstoffe",
@@ -123,7 +140,24 @@ internal static class L10n
 		["evap_tooltip"] = "{0}: verdampfbare Flüssigkeit\nVerdampfer: wird verdampft\nKonfektion: blockiert, wenn verdampfbare Flüssigkeiten im Behälter zusammen > 0,1 mL sind\nAktuell gesamt: {1} → {2}",
 		["evap_blocks"] = "BLOCKIERT",
 		["evap_ok"] = "nicht blockiert",
-		["evap_row_hint"] = "Verdampfbar / Flüssigkeit"
+		["evap_row_hint"] = "Verdampfbar / Flüssigkeit",
+		["show_spectrum"] = "Spektrum anzeigen",
+		["temp_title"] = "Temperatur",
+		["temp_boil"] = "{0} siedet",
+		["temp_microbe_slow"] = "{0}: -20 %/s",
+		["temp_kill"] = "{0}: sofort weg",
+		["temp_waste"] = "{0} -> phys. Verunr.",
+		["temp_decay"] = "{0} zerfällt",
+		["temp_plant"] = "{0} -> Pflanzenmasse",
+		["rx_extract"] = "Extraktion: {0}",
+		["rx_extract_alcohol"] = "Extraktion: {0} (Alkohol)",
+		["rx_extract_water"] = "Extraktion: {0} (Wasser)",
+		["rx_reaction"] = "Reaktion: {0}",
+		["thr_chlorine_over"] = "Chlor baut ab bis 0,7 % (noch {0})",
+		["thr_chlorine_under"] = "Unter 0,7 %: Chlor baut nichts mehr ab",
+		["thr_fish"] = "Tilapia reinigt bis {0}",
+		["temp_line"] = "{0}: {1}",
+		["pin_click"] = "Klick: anheften / lösen"
 	};
 
 	private static bool germanLabels;
@@ -390,6 +424,17 @@ internal static class L10n
 			}
 		}
 		return original;
+	}
+
+	public static string Number(double value, int decimals)
+	{
+		string text = value.ToString("F" + decimals, CultureInfo.InvariantCulture);
+		return germanLabels ? text.Replace('.', ',') : text;
+	}
+
+	public static string FormatPercentShort(double percentage)
+	{
+		return Number(percentage, (percentage < 1.0) ? 2 : 1) + " %";
 	}
 
 	public static string FormatVolume(long amountUl)

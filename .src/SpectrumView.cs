@@ -1,0 +1,679 @@
+using System;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.Events;
+using UnityEngine.UI;
+
+namespace BetterLiquidScanner;
+
+/// <summary>Flat-colour quads in top-left coordinates (x right, "top" down). Pixel-art friendly: no textures, no AA.</summary>
+internal sealed class QuadGraphic : MaskableGraphic
+{
+	private readonly List<Rect> rects = new List<Rect>();
+
+	private readonly List<Color32> colors = new List<Color32>();
+
+	internal void Clear()
+	{
+		rects.Clear();
+		colors.Clear();
+	}
+
+	internal void Add(float x, float top, float width, float height, Color color)
+	{
+		if (width > 0f && height > 0f)
+		{
+			rects.Add(new Rect(x, 0f - top - height, width, height));
+			colors.Add(color);
+		}
+	}
+
+	internal void Commit()
+	{
+		SetVerticesDirty();
+	}
+
+	protected override void OnPopulateMesh(VertexHelper vh)
+	{
+		vh.Clear();
+		for (int i = 0; i < rects.Count; i++)
+		{
+			Rect r = rects[i];
+			Color32 c = colors[i];
+			int n = vh.currentVertCount;
+			vh.AddVert(new Vector3(r.xMin, r.yMin), c, Vector4.zero);
+			vh.AddVert(new Vector3(r.xMin, r.yMax), c, Vector4.zero);
+			vh.AddVert(new Vector3(r.xMax, r.yMax), c, Vector4.zero);
+			vh.AddVert(new Vector3(r.xMax, r.yMin), c, Vector4.zero);
+			vh.AddTriangle(n, n + 1, n + 2);
+			vh.AddTriangle(n, n + 2, n + 3);
+		}
+	}
+}
+
+/// <summary>
+/// Pixel-style line spectrum of a liquid: every liquid in the game's registry owns a fixed column (grouped by
+/// category), the column height is logarithmic (0.01 % .. 100 %). Adds the chlorine / tilapia purity thresholds
+/// and a temperature strip with the decay / boiling / reaction temperatures of what is in the container.
+/// All numbers come from the game code (see Fakten-Chemie-Aquakultur.md).
+/// </summary>
+internal sealed class SpectrumView
+{
+	private sealed class Slot
+	{
+		internal string Id;
+
+		internal ComponentKind Kind;
+
+		internal int Registry;
+	}
+
+	private sealed class Hit
+	{
+		internal RectTransform Rect;
+
+		internal CustomUITooltipTrigger Tooltip;
+
+		internal string Id;
+	}
+
+	private struct TempEvent
+	{
+		internal float From;
+
+		internal float To;
+
+		internal string Text;
+
+		internal Color Color;
+
+		internal string Subject;
+
+		internal bool IsRange => To > From;
+	}
+
+	private struct Threshold
+	{
+		internal string Id;
+
+		internal double Percent;
+
+		internal bool Chlorine;
+	}
+
+	internal const float Width = 320f;
+
+	private const float ChartHeight = 92f;
+
+	private const float ZoneLabelHeight = 12f;
+
+	private const float Gutter = 16f;
+
+	private const float PlotTop = 10f;
+
+	private const float BaselineInset = 8f;
+
+	private const float TempGap = 6f;
+
+	private const float TempHeader = 13f;
+
+	private const float StripHeight = 18f;
+
+	private const float EventLine = 12f;
+
+	private const int MaxEvents = 5;
+
+	private const float TempMin = 20f;
+
+	private const float TempMax = 130f;
+
+	private static readonly Color FrameColor = new Color32(29, 24, 40, byte.MaxValue);
+
+	private static readonly Color FrameBorder = new Color32(58, 52, 70, byte.MaxValue);
+
+	private static readonly Color GridColor = new Color32(58, 52, 70, byte.MaxValue);
+
+	private static readonly Color LabelColor = new Color32(120, 112, 136, byte.MaxValue);
+
+	internal static readonly Color ChlorineColor = new Color32(227, 178, 90, byte.MaxValue);
+
+	internal static readonly Color FishColor = new Color32(127, 181, 217, byte.MaxValue);
+
+	private static readonly Color ReactionColor = new Color32(126, 190, 106, byte.MaxValue);
+
+	private static readonly Color MarkerColor = new Color32(240, 230, 210, byte.MaxValue);
+
+	private static readonly Color HeatCold = new Color32(59, 79, 107, byte.MaxValue);
+
+	private static readonly Color HeatMid = new Color32(160, 122, 71, byte.MaxValue);
+
+	private static readonly Color HeatHot = new Color32(201, 61, 61, byte.MaxValue);
+
+	private static readonly ComponentKind[] ZoneOrder = new ComponentKind[4]
+	{
+		ComponentKind.Liquid,
+		ComponentKind.Pollutant,
+		ComponentKind.Ingredient,
+		ComponentKind.Other
+	};
+
+	private static readonly Threshold[] Thresholds = new Threshold[4]
+	{
+		new Threshold { Id = "chemical_contaminant", Percent = 0.7, Chlorine = true },
+		new Threshold { Id = "chemical_contaminant", Percent = 0.16 },
+		new Threshold { Id = "heavy_metal", Percent = 0.25 },
+		new Threshold { Id = "physical_contaminant", Percent = 0.07 }
+	};
+
+	private static readonly double[] GridLines = new double[4] { 100.0, 10.0, 1.0, 0.1 };
+
+	private readonly RectTransform root;
+
+	private readonly QuadGraphic chart;
+
+	private readonly QuadGraphic strip;
+
+	private readonly RectTransform hitRoot;
+
+	private readonly TextMeshProUGUI[] gridLabels = new TextMeshProUGUI[GridLines.Length];
+
+	private readonly TextMeshProUGUI[] zoneLabels = new TextMeshProUGUI[4];
+
+	private readonly TextMeshProUGUI tempTitle;
+
+	private readonly TextMeshProUGUI tempValue;
+
+	private readonly TextMeshProUGUI[] eventLines = new TextMeshProUGUI[MaxEvents];
+
+	private readonly List<Hit> hits = new List<Hit>();
+
+	private readonly Func<RectTransform, string, float, Color, TextAlignmentOptions, TextMeshProUGUI> makeText;
+
+	private readonly Action<string> togglePin;
+
+	internal float Height { get; private set; }
+
+	internal SpectrumView(RectTransform parent, Func<RectTransform, string, float, Color, TextAlignmentOptions, TextMeshProUGUI> makeText, Action<string> togglePin)
+	{
+		this.makeText = makeText;
+		this.togglePin = togglePin;
+		root = ScannerPanel.Child("Spectrum", parent);
+		ScannerPanel.TopLeft(root, 0f, -24f, Width, ChartHeight);
+		RectTransform chartRect = ScannerPanel.Child("Chart", root);
+		ScannerPanel.TopLeft(chartRect, 0f, 0f, Width, ChartHeight);
+		chart = chartRect.gameObject.AddComponent<QuadGraphic>();
+		chart.raycastTarget = false;
+		hitRoot = ScannerPanel.Child("Hits", root);
+		ScannerPanel.TopLeft(hitRoot, 0f, 0f, Width, ChartHeight);
+		for (int i = 0; i < gridLabels.Length; i++)
+		{
+			gridLabels[i] = makeText(root, "Grid" + i, 9f, LabelColor, TextAlignmentOptions.Left);
+		}
+		for (int j = 0; j < zoneLabels.Length; j++)
+		{
+			zoneLabels[j] = makeText(root, "Zone" + j, 9f, ScannerPanel.KindColor(ZoneOrder[j]), TextAlignmentOptions.Left);
+		}
+		tempTitle = makeText(root, "TempTitle", 10f, LabelColor, TextAlignmentOptions.Left);
+		tempValue = makeText(root, "TempValue", 10f, ChlorineColor, TextAlignmentOptions.Right);
+		RectTransform stripRect = ScannerPanel.Child("TempStrip", root);
+		ScannerPanel.TopLeft(stripRect, 0f, 0f, Width, StripHeight);
+		strip = stripRect.gameObject.AddComponent<QuadGraphic>();
+		strip.raycastTarget = false;
+		for (int k = 0; k < eventLines.Length; k++)
+		{
+			eventLines[k] = makeText(root, "TempEvent" + k, 10f, LabelColor, TextAlignmentOptions.Left);
+		}
+	}
+
+	internal void SetVisible(bool visible)
+	{
+		root.gameObject.SetActive(visible);
+		if (!visible)
+		{
+			Height = 0f;
+		}
+	}
+
+	internal void Render(CompositionSnapshot snapshot, double? temperature, ICollection<string> pins)
+	{
+		List<Slot> slots = BuildSlots();
+		Dictionary<string, ComponentRow> present = new Dictionary<string, ComponentRow>();
+		foreach (ComponentRow row in snapshot.Rows)
+		{
+			if (row.AmountUl > 0)
+			{
+				present[row.Identifier] = row;
+			}
+		}
+		chart.Clear();
+		chart.Add(0f, 0f, Width, ChartHeight, FrameBorder);
+		chart.Add(2f, 2f, Width - 4f, ChartHeight - 4f, FrameColor);
+		float plotWidth = Width - Gutter - 6f;
+		int n = Mathf.Max(1, slots.Count);
+		float slotW = Mathf.Max(4f, Mathf.Floor(plotWidth / (float)n / 2f) * 2f);
+		float colW = Mathf.Max(2f, slotW - 2f);
+		float x0 = 4f + Mathf.Floor((plotWidth - slotW * (float)n) / 4f) * 2f;
+		float baseline = ChartHeight - BaselineInset;
+		float usable = baseline - PlotTop;
+		for (int g = 0; g < GridLines.Length; g++)
+		{
+			float y = baseline - Level(GridLines[g], usable);
+			for (float x = x0; x < x0 + slotW * (float)n; x += 6f)
+			{
+				chart.Add(x, y, 2f, 2f, GridColor);
+			}
+			TextMeshProUGUI label = gridLabels[g];
+			label.text = (GridLines[g] >= 1.0) ? GridLines[g].ToString("0") : L10n.Number(GridLines[g], 1).Substring(1);
+			ScannerPanel.TopLeft(label.rectTransform, Width - Gutter, 0f - y + 6f, Gutter - 2f, 12f);
+		}
+		// Category bars under the baseline + labels underneath the chart.
+		float labelCursor = 0f;
+		for (int z = 0; z < ZoneOrder.Length; z++)
+		{
+			int first = slots.FindIndex((Slot s) => s.Kind == ZoneOrder[z]);
+			int count = slots.FindAll((Slot s) => s.Kind == ZoneOrder[z]).Count;
+			TextMeshProUGUI zoneLabel = zoneLabels[z];
+			if (first < 0 || count == 0)
+			{
+				zoneLabel.gameObject.SetActive(false);
+				continue;
+			}
+			Color kindColor = ScannerPanel.KindColor(ZoneOrder[z]);
+			float zx = x0 + (float)first * slotW;
+			chart.Add(zx, baseline + 2f, (float)count * slotW - 2f, 2f, kindColor);
+			zoneLabel.text = ZoneName(ZoneOrder[z]);
+			float labelWidth = Mathf.Ceil(zoneLabel.GetPreferredValues(zoneLabel.text).x) + 2f;
+			float lx = Mathf.Max(zx, labelCursor);
+			bool fits = lx + labelWidth <= Width;
+			zoneLabel.gameObject.SetActive(fits);
+			if (fits)
+			{
+				ScannerPanel.TopLeft(zoneLabel.rectTransform, lx, 0f - ChartHeight - 1f, labelWidth, ZoneLabelHeight);
+				labelCursor = lx + labelWidth + 6f;
+			}
+		}
+		List<TempEvent> events = BuildEvents(present);
+		// Columns.
+		while (hits.Count < slots.Count)
+		{
+			hits.Add(CreateHit(hits.Count));
+		}
+		for (int i = 0; i < hits.Count; i++)
+		{
+			Hit hit = hits[i];
+			bool active = i < slots.Count && present.ContainsKey(slots[i].Id);
+			hit.Rect.gameObject.SetActive(active);
+			if (!active)
+			{
+				continue;
+			}
+			Slot slot = slots[i];
+			ComponentRow row = present[slot.Id];
+			hit.Id = slot.Id;
+			float slotX = x0 + (float)i * slotW;
+			float cx = slotX + Mathf.Floor((slotW - colW) / 2f);
+			float h = Mathf.Max(2f, Level(row.Percentage, usable));
+			Color body = ScannerPanel.KindColor(slot.Kind);
+			Color cap = Color.Lerp(body, Color.white, 0.45f);
+			chart.Add(cx, baseline - h, colW, h, body);
+			chart.Add(cx, baseline - h, colW, 2f, cap);
+			if (pins != null && pins.Contains(slot.Id))
+			{
+				chart.Add(cx, baseline - h - 4f, colW, 2f, MarkerColor);
+			}
+			ScannerPanel.TopLeft(hit.Rect, slotX, 0f - PlotTop, slotW, usable + 6f);
+			hit.Tooltip.tooltipText = Tooltip(row, slot, events);
+		}
+		// Purity thresholds of the present contaminants (dashed), chlorine part above 0.7 % striped.
+		foreach (Threshold threshold in Thresholds)
+		{
+			int index = slots.FindIndex((Slot s) => s.Id == threshold.Id);
+			if (index < 0 || !present.TryGetValue(threshold.Id, out var row2))
+			{
+				continue;
+			}
+			float slotX2 = x0 + (float)index * slotW;
+			float ty = baseline - Level(threshold.Percent, usable);
+			Color dash = threshold.Chlorine ? ChlorineColor : FishColor;
+			for (float dx = slotX2 - slotW; dx < slotX2 + slotW * 2f; dx += 4f)
+			{
+				chart.Add(dx, ty, 2f, 2f, dash);
+			}
+			if (threshold.Chlorine && row2.Percentage > threshold.Percent)
+			{
+				float cx2 = slotX2 + Mathf.Floor((slotW - colW) / 2f);
+				float top = baseline - Mathf.Max(2f, Level(row2.Percentage, usable)) + 2f;
+				Color stripe = Color.Lerp(ScannerPanel.KindColor(ComponentKind.Pollutant), Color.white, 0.45f);
+				for (float sy = top + 2f; sy < ty; sy += 4f)
+				{
+					chart.Add(cx2, sy, colW, 2f, stripe);
+				}
+			}
+		}
+		chart.Commit();
+		RenderTemperature(temperature, events);
+	}
+
+	private void RenderTemperature(double? temperature, List<TempEvent> events)
+	{
+		float y0 = ChartHeight + ZoneLabelHeight + TempGap;
+		bool show = temperature.HasValue || events.Count > 0;
+		tempTitle.gameObject.SetActive(show);
+		tempValue.gameObject.SetActive(show);
+		strip.gameObject.SetActive(show);
+		if (!show)
+		{
+			foreach (TextMeshProUGUI line in eventLines)
+			{
+				line.gameObject.SetActive(false);
+			}
+			Height = ChartHeight + ZoneLabelHeight + 4f;
+			return;
+		}
+		tempTitle.text = L10n.T("temp_title");
+		tempValue.text = temperature.HasValue ? (L10n.Number(temperature.Value, 1) + " °C") : "-";
+		ScannerPanel.TopLeft(tempTitle.rectTransform, 0f, 0f - y0, Width * 0.5f, TempHeader);
+		ScannerPanel.TopLeft(tempValue.rectTransform, Width * 0.5f, 0f - y0, Width * 0.5f, TempHeader);
+		float stripTop = y0 + TempHeader;
+		ScannerPanel.TopLeft(strip.rectTransform, 0f, 0f - stripTop, Width, StripHeight);
+		strip.Clear();
+		const int blocks = 32;
+		for (int b = 0; b < blocks; b++)
+		{
+			float t = (float)b / (float)(blocks - 1);
+			Color heat = (t < 0.5f) ? Color.Lerp(HeatCold, HeatMid, t * 2f) : Color.Lerp(HeatMid, HeatHot, (t - 0.5f) * 2f);
+			strip.Add(4f + (float)b * 10f, 6f, 8f, 6f, heat);
+		}
+		foreach (TempEvent ev in events)
+		{
+			if (ev.IsRange)
+			{
+				float a = TempX(ev.From);
+				strip.Add(a, 14f, Mathf.Max(2f, TempX(ev.To) - a), 4f, ReactionColor);
+			}
+			else
+			{
+				strip.Add(TempX(ev.From), 2f, 2f, 12f, ev.Color);
+			}
+		}
+		if (temperature.HasValue)
+		{
+			float m = TempX((float)temperature.Value);
+			strip.Add(m - 3f, 0f, 8f, 2f, MarkerColor);
+			strip.Add(m - 1f, 2f, 4f, 2f, MarkerColor);
+			strip.Add(m, 4f, 2f, 14f, MarkerColor);
+		}
+		strip.Commit();
+		// Event list: the ones closest to the current temperature, shown in temperature order.
+		List<TempEvent> shown = new List<TempEvent>(events);
+		float current = temperature.HasValue ? (float)temperature.Value : 26f;
+		shown.Sort((TempEvent l, TempEvent r) => Distance(l, current).CompareTo(Distance(r, current)));
+		if (shown.Count > MaxEvents)
+		{
+			shown.RemoveRange(MaxEvents, shown.Count - MaxEvents);
+		}
+		shown.Sort((TempEvent l, TempEvent r) => l.From.CompareTo(r.From));
+		float lineTop = stripTop + StripHeight + 2f;
+		for (int i = 0; i < eventLines.Length; i++)
+		{
+			TextMeshProUGUI line = eventLines[i];
+			bool active = i < shown.Count;
+			line.gameObject.SetActive(active);
+			if (active)
+			{
+				line.text = L10n.T("temp_line", RangeText(shown[i]), shown[i].Text);
+				line.color = shown[i].IsRange ? ReactionColor : shown[i].Color;
+				ScannerPanel.TopLeft(line.rectTransform, 0f, 0f - lineTop - (float)i * EventLine, Width, EventLine);
+			}
+		}
+		Height = lineTop + (float)shown.Count * EventLine + 4f;
+	}
+
+	private static float Distance(TempEvent ev, float t)
+	{
+		if (ev.IsRange && t >= ev.From && t <= ev.To)
+		{
+			return 0f;
+		}
+		return Mathf.Min(Mathf.Abs(ev.From - t), ev.IsRange ? Mathf.Abs(ev.To - t) : float.MaxValue);
+	}
+
+	private static string RangeText(TempEvent ev)
+	{
+		if (ev.IsRange)
+		{
+			return Mathf.RoundToInt(ev.From) + "-" + Mathf.RoundToInt(ev.To) + " °C";
+		}
+		return L10n.Number(ev.From, (Mathf.Abs(ev.From - Mathf.Round(ev.From)) < 0.05f) ? 0 : 1) + " °C";
+	}
+
+	private static float TempX(float t)
+	{
+		float f = Mathf.Clamp01((t - TempMin) / (TempMax - TempMin));
+		return 4f + Mathf.Round(f * (Width - 10f) / 2f) * 2f;
+	}
+
+	private static float Level(double percent, float usable)
+	{
+		if (percent <= 0.0)
+		{
+			return 0f;
+		}
+		float f = Mathf.Clamp01(((float)Math.Log10(percent) + 2f) / 4f);
+		return Mathf.Round(f * usable / 2f) * 2f;
+	}
+
+	private string Tooltip(ComponentRow row, Slot slot, List<TempEvent> events)
+	{
+		string text = L10n.T("component_tooltip", row.Name, row.VolumeText, L10n.FormatPercentShort(row.Percentage));
+		foreach (Threshold threshold in Thresholds)
+		{
+			if (threshold.Id != slot.Id)
+			{
+				continue;
+			}
+			if (threshold.Chlorine)
+			{
+				if (row.Percentage > threshold.Percent)
+				{
+					long excess = (long)Math.Round((double)row.AmountUl - threshold.Percent / 100.0 * (double)row.AmountUl / row.Fraction);
+					text = text + "\n" + L10n.T("thr_chlorine_over", L10n.FormatVolume(excess));
+				}
+				else
+				{
+					text = text + "\n" + L10n.T("thr_chlorine_under");
+				}
+			}
+			else
+			{
+				text = text + "\n" + L10n.T("thr_fish", L10n.FormatPercentShort(threshold.Percent));
+			}
+		}
+		foreach (TempEvent ev in events)
+		{
+			if (ev.Subject == slot.Id)
+			{
+				text = text + "\n" + L10n.T("temp_line", RangeText(ev), ev.Text);
+			}
+		}
+		if (row.Evaporative)
+		{
+			text = text + "\n" + L10n.T("evap_row_hint");
+		}
+		return text + "\n" + L10n.T("pin_click");
+	}
+
+	private Hit CreateHit(int index)
+	{
+		RectTransform rect = ScannerPanel.Child("Hit" + index, hitRoot);
+		Image image = rect.gameObject.AddComponent<Image>();
+		image.color = Color.clear;
+		image.raycastTarget = true;
+		Hit hit = new Hit
+		{
+			Rect = rect,
+			Tooltip = rect.gameObject.AddComponent<CustomUITooltipTrigger>()
+		};
+		Button button = rect.gameObject.AddComponent<Button>();
+		button.targetGraphic = image;
+		button.transition = Selectable.Transition.None;
+		button.onClick.AddListener((UnityAction)delegate
+		{
+			if (!string.IsNullOrEmpty(hit.Id))
+			{
+				togglePin(hit.Id);
+			}
+		});
+		return hit;
+	}
+
+	private static List<Slot> BuildSlots()
+	{
+		List<Slot> slots = new List<Slot>();
+		List<Liquid> liquids = Liquid.Liquids;
+		if (liquids == null)
+		{
+			return slots;
+		}
+		for (int i = 0; i < liquids.Count; i++)
+		{
+			Liquid liquid = liquids[i];
+			if (liquid != null && !string.IsNullOrEmpty(liquid.identifier))
+			{
+				slots.Add(new Slot
+				{
+					Id = liquid.identifier,
+					Kind = liquid.isEvaporative ? ComponentKind.Liquid : ComponentRow.Classify(liquid.identifier),
+					Registry = i
+				});
+			}
+		}
+		slots.Sort(delegate(Slot a, Slot b)
+		{
+			int num = Array.IndexOf(ZoneOrder, a.Kind).CompareTo(Array.IndexOf(ZoneOrder, b.Kind));
+			return (num != 0) ? num : a.Registry.CompareTo(b.Registry);
+		});
+		return slots;
+	}
+
+	internal static string ZoneName(ComponentKind kind)
+	{
+		return kind switch
+		{
+			ComponentKind.Liquid => L10n.T("legend_water"),
+			ComponentKind.Pollutant => L10n.T("legend_pollutant"),
+			ComponentKind.Ingredient => L10n.T("legend_ingredient"),
+			_ => L10n.T("legend_other"),
+		};
+	}
+
+	private static string NameOf(string id)
+	{
+		if (Liquid.LiquidDict != null && Liquid.LiquidDict.TryGetValue(id, out var liquid) && liquid != null)
+		{
+			return L10n.LiquidName(liquid);
+		}
+		return id;
+	}
+
+	/// <summary>Decay / boiling / reaction temperatures from the game code, only for what is in the container.</summary>
+	private static List<TempEvent> BuildEvents(Dictionary<string, ComponentRow> present)
+	{
+		List<TempEvent> list = new List<TempEvent>();
+		bool Has(string id) => present.ContainsKey(id);
+		void Tick(string subject, float t, string key)
+		{
+			list.Add(new TempEvent
+			{
+				From = t,
+				To = t,
+				Text = L10n.T(key, present[subject].Name),
+				Color = ScannerPanel.KindColor(present[subject].Kind),
+				Subject = subject
+			});
+		}
+		void Range(string subject, float from, float to, string key, string product)
+		{
+			list.Add(new TempEvent
+			{
+				From = from,
+				To = to,
+				Text = L10n.T(key, NameOf(product)),
+				Color = ReactionColor,
+				Subject = subject
+			});
+		}
+		foreach (ComponentRow row in present.Values)
+		{
+			if (row.Evaporative && Liquid.LiquidDict != null && Liquid.LiquidDict.TryGetValue(row.Identifier, out var liquid) && liquid != null && liquid.boilingPoint > 0.0)
+			{
+				Tick(row.Identifier, (float)liquid.boilingPoint, "temp_boil");
+			}
+		}
+		if (Has("microbe"))
+		{
+			Tick("microbe", 70f, "temp_microbe_slow");
+			Tick("microbe", 100f, "temp_kill");
+		}
+		if (Has("organic_waste"))
+		{
+			Tick("organic_waste", 80f, "temp_waste");
+		}
+		if (Has("dream_cap_extract"))
+		{
+			Tick("dream_cap_extract", 60f, "temp_decay");
+		}
+		if (Has("nightmare_extract"))
+		{
+			Tick("nightmare_extract", 50f, "temp_decay");
+		}
+		if (Has("dream_cap_mush"))
+		{
+			Tick("dream_cap_mush", 50f, "temp_plant");
+		}
+		if (Has("nightmare_cap_mush"))
+		{
+			Tick("nightmare_cap_mush", 50f, "temp_plant");
+		}
+		if (Has("fanta"))
+		{
+			Tick("fanta", 130f, "temp_decay");
+		}
+		float alcoholBoil = BoilingPoint("alcohol", 78.37f);
+		if (Has("dream_cap_mush") && Has("alcohol"))
+		{
+			Range("dream_cap_mush", 40f, 49f, "rx_extract", "dream_cap_extract");
+		}
+		if (Has("nightmare_cap_mush") && Has("alcohol"))
+		{
+			Range("nightmare_cap_mush", 40f, 49f, "rx_extract", "nightmare_extract");
+		}
+		if (Has("coffee_mush") && Has("alcohol"))
+		{
+			Range("coffee_mush", 50f, alcoholBoil, "rx_extract_alcohol", "caffeine");
+		}
+		if (Has("coffee_mush") && Has("water"))
+		{
+			Range("coffee_mush", 80f, BoilingPoint("water", 100f), "rx_extract_water", "caffeine");
+		}
+		if (Has("dream_cap_extract") && Has("reducing_agent") && Has("lipobond_agent"))
+		{
+			Range("dream_cap_extract", 45f, 55f, "rx_reaction", "nomore");
+		}
+		if (Has("methylol") && Has("reducing_agent"))
+		{
+			Range("methylol", 110f, 130f, "rx_reaction", "fanta");
+		}
+		return list;
+	}
+
+	private static float BoilingPoint(string id, float fallback)
+	{
+		if (Liquid.LiquidDict != null && Liquid.LiquidDict.TryGetValue(id, out var liquid) && liquid != null && liquid.boilingPoint > 0.0)
+		{
+			return (float)liquid.boilingPoint;
+		}
+		return fallback;
+	}
+}

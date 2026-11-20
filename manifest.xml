@@ -5,8 +5,8 @@
   <ID>local.better_liquid_scanner_drops</ID>
   <Name>Better Liquid Scanner (Drops)</Name>
   <Author>rikuvunua, local edit</Author>
-  <ModVersion>1.2.2.1</ModVersion>
-  <Description>Better Liquid Scanner plus a droplet icon on every evaporative liquid (counts as liquid: the evaporator removes it and the chem finisher refuses dry recipes when the total exceeds 0.1 mL). German labels added.</Description>
+  <ModVersion>1.3.0.0</ModVersion>
+  <Description>Better Liquid Scanner plus a droplet icon on every evaporative liquid (counts as liquid: the evaporator removes it and the chem finisher refuses dry recipes when the total exceeds 0.1 mL). German labels added. 1.3: pixel line spectrum (log scale, fixed column per liquid), chlorine 0.7 % and tilapia purity thresholds, temperature strip with boiling/decay/reaction temperatures, compact grouped list.</Description>
   <GameVersions>
     <Version>0.46D</Version>
   </GameVersions>

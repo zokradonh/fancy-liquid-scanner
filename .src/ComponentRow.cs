@@ -32,8 +32,8 @@ internal sealed class ComponentRow
 		RegistryIndex = registryIndex;
 		Fraction = ((totalUl > 0) ? ((double)amountUl / (double)totalUl) : 0.0);
 		Percentage = Fraction * 100.0;
-		Kind = Classify(Identifier);
 		Evaporative = IsEvaporative(Identifier);
+		Kind = Evaporative ? ComponentKind.Liquid : Classify(Identifier);
 	}
 
 	internal static bool IsEvaporative(string identifier)
@@ -41,12 +41,14 @@ internal sealed class ComponentRow
 		return !string.IsNullOrEmpty(identifier) && Liquid.LiquidDict != null && Liquid.LiquidDict.TryGetValue(identifier, out var liquid) && liquid != null && liquid.isEvaporative;
 	}
 
-	private static ComponentKind Classify(string identifier)
+	internal static ComponentKind Classify(string identifier)
 	{
 		switch (identifier)
 		{
 		case "water":
-			return ComponentKind.Water;
+		case "alcohol":
+		case "lipobond_agent":
+			return ComponentKind.Liquid;
 		case "heavy_metal":
 		case "organic_waste":
 		case "microbe":
