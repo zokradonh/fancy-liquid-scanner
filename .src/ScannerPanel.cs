@@ -815,6 +815,18 @@ internal sealed class ScannerPanel : IDisposable
 			remembered[row.Identifier] = row;
 		}
 		List<ComponentRow> list = new List<ComponentRow>(snapshot.Rows);
+		tank = TankForecast.For(val);
+		currentRows = snapshot.Rows;
+		if (tank != null && tank.FishCount > 0 && !list.Exists((ComponentRow r) => r.Identifier == "water"))
+		{
+			// Tank mode: always show the water row so the needed amount is visible even when it is empty.
+			List<Liquid> all = Liquid.Liquids;
+			int waterIndex = (all != null) ? all.FindIndex((Liquid l) => l != null && l.identifier == "water") : -1;
+			if (waterIndex >= 0)
+			{
+				list.Add(new ComponentRow("water", L10n.LiquidName(all[waterIndex]), 0, waterIndex, snapshot.TotalUl));
+			}
+		}
 		foreach (string id in pins)
 		{
 			if (list.Exists((ComponentRow r) => r.Identifier == id))
@@ -954,7 +966,7 @@ internal sealed class ScannerPanel : IDisposable
 		foreach (ComponentRow item4 in list)
 		{
 			float num4 = Mathf.Ceil(emptyLabel.GetPreferredValues(item4.Name).x) + 1f;
-			float num5 = Mathf.Ceil(emptyLabel.GetPreferredValues(L10n.T("inline_volume", item4.VolumeText)).x) + 2f;
+			float num5 = Mathf.Ceil(emptyLabel.GetPreferredValues(L10n.T("inline_volume", item4.VolumeText) + RowSuffix(item4)).x) + 2f;
 			num3 = Mathf.Max(num3, num4 + num5);
 		}
 		barLeft = Mathf.Min(174f + (float)(FontSize - 13) * 5f, num3 + 4f + 18f);
@@ -1078,7 +1090,7 @@ internal sealed class ScannerPanel : IDisposable
 				if (ShowSpectrum)
 				{
 					// Volume moves to the right (small, dimmed) so the name gets the row; long names shrink before they are cut.
-					rowView.Volume.text = componentRow.VolumeText;
+					rowView.Volume.text = componentRow.VolumeText + RowSuffix(componentRow);
 					rowView.Volume.fontSize = Mathf.Max(9, FontSize - 2);
 					rowView.Volume.color = Color.Lerp(BodyTextColor, ScreenColor, 0.35f);
 					rowView.Volume.alignment = TextAlignmentOptions.MidlineRight;
@@ -1088,7 +1100,7 @@ internal sealed class ScannerPanel : IDisposable
 				}
 				else
 				{
-					rowView.Volume.text = L10n.T("inline_volume", componentRow.VolumeText);
+					rowView.Volume.text = L10n.T("inline_volume", componentRow.VolumeText) + RowSuffix(componentRow);
 					rowView.Volume.color = BodyTextColor;
 					rowView.Volume.alignment = TextAlignmentOptions.MidlineLeft;
 					rowView.Name.enableAutoSizing = false;
@@ -1102,7 +1114,7 @@ internal sealed class ScannerPanel : IDisposable
 				rowView.Percent.text = componentRow.PercentText;
 				rowView.Fill.color = KindColor(componentRow.Kind);
 				rowView.Fill.rectTransform.anchorMax = new Vector2(ShowSpectrum ? 1f : Mathf.Clamp01((float)componentRow.Fraction), 1f);
-				rowView.Tooltip.tooltipText = L10n.T("component_tooltip", componentRow.Name, componentRow.VolumeText, componentRow.PercentText) + "\n" + L10n.T("amount_exact", componentRow.AmountUl) + (componentRow.Evaporative ? ("\n" + L10n.T("evap_row_hint")) : string.Empty);
+				rowView.Tooltip.tooltipText = L10n.T("component_tooltip", componentRow.Name, componentRow.VolumeText, componentRow.PercentText) + "\n" + L10n.T("amount_exact", componentRow.AmountUl) + (componentRow.Evaporative ? ("\n" + L10n.T("evap_row_hint")) : string.Empty) + TankTooltip(componentRow) + ExtractionTooltip(componentRow);
 				rowView.VolumeTooltip.tooltipText = rowView.Tooltip.tooltipText;
 				rowView.PercentTooltip.tooltipText = rowView.Tooltip.tooltipText;
 			}
@@ -1984,6 +1996,7 @@ internal sealed class ScannerPanel : IDisposable
 		CustomUITooltipTrigger tooltip = val2.gameObject.AddComponent<CustomUITooltipTrigger>();
 		TopLeft(val2.rectTransform, 0f, 0f, barLeft - 4f, RowHeight);
 		TextMeshProUGUI val3 = Text(val, "Volume", 13f, BodyTextColor, TextAlignmentOptions.MidlineLeft);
+		val3.richText = true; // tank / extraction suffixes are colored
 		TopLeft(val3.rectTransform, 0f, 0f, barLeft - 4f, RowHeight);
 		RectTransform val4 = Child("Track", val);
 		TopLeft(val4, barLeft, -11f, trackWidth, 8f);
@@ -2019,6 +2032,115 @@ internal sealed class ScannerPanel : IDisposable
 		return row;
 	}
 
+	private TankForecast tank;
+
+	private const string TankCleanColor = "6FBF5A";
+
+	private const string TankWarnColor = "D9534F";
+
+	/// <summary>Fish tank mode: "(-2.25 mL)" behind contaminants the fish remove tonight, the needed water behind water.</summary>
+	private IReadOnlyList<ComponentRow> currentRows = System.Array.Empty<ComponentRow>();
+
+	/// <summary>Alcohol row: how much mush still fits at full yield. Mush rows: their own limit, red when over.</summary>
+	private string ExtractionSuffix(ComponentRow row)
+	{
+		if (row == null || (tank != null && tank.FishCount > 0))
+		{
+			return string.Empty;
+		}
+		long alcohol = ExtractionLimit.Amount(currentRows, "alcohol");
+		if (alcohol <= 0)
+		{
+			return string.Empty;
+		}
+		if (row.Identifier == "alcohol")
+		{
+			List<string> parts = new List<string>();
+			bool over = false;
+			foreach (ComponentRow other in currentRows)
+			{
+				if (other.AmountUl > 0 && ExtractionLimit.IsMush(other.Identifier))
+				{
+					long free = ExtractionLimit.MaxMushUl(other.Identifier, alcohol) - other.AmountUl;
+					over |= free < 0;
+					parts.Add(L10n.T(free >= 0 ? "ex_free" : "ex_over", L10n.FormatVolume(System.Math.Abs(free))));
+				}
+			}
+			if (parts.Count == 0)
+			{
+				return " <color=#" + TankCleanColor + ">" + L10n.T("ex_alcohol_max", L10n.FormatVolume(ExtractionLimit.MaxMushUl("dream_cap_mush", alcohol)), L10n.FormatVolume(ExtractionLimit.MaxMushUl(ExtractionLimit.CoffeeMush, alcohol))) + "</color>";
+			}
+			return " <color=#" + (over ? TankWarnColor : TankCleanColor) + ">(" + string.Join(" · ", parts) + ")</color>";
+		}
+		if (ExtractionLimit.IsMush(row.Identifier) && row.AmountUl > 0)
+		{
+			long max = ExtractionLimit.MaxMushUl(row.Identifier, alcohol);
+			return " <color=#" + ((row.AmountUl > max) ? TankWarnColor : TankCleanColor) + ">" + L10n.T("ex_mush_max", L10n.FormatVolume(max)) + "</color>";
+		}
+		return string.Empty;
+	}
+
+	private string ExtractionTooltip(ComponentRow row)
+	{
+		if (row == null || (tank != null && tank.FishCount > 0) || ExtractionLimit.Amount(currentRows, "alcohol") <= 0)
+		{
+			return string.Empty;
+		}
+		if (row.Identifier == "alcohol" || ExtractionLimit.IsMush(row.Identifier))
+		{
+			return "\n\n" + L10n.T("ex_tt");
+		}
+		return string.Empty;
+	}
+
+	private string RowSuffix(ComponentRow row)
+	{
+		return TankSuffix(row) + ExtractionSuffix(row);
+	}
+
+	private string TankSuffix(ComponentRow row)
+	{
+		if (tank == null || tank.FishCount == 0 || row == null)
+		{
+			return string.Empty;
+		}
+		if (row.Identifier == "water")
+		{
+			// Short on purpose (the spectrum row is narrow); the "best up to" value is in the tooltip.
+			string text = L10n.T("tank_water_min", L10n.FormatVolume(tank.WasteUl));
+			return " <color=#" + (tank.Starved ? TankWarnColor : TankCleanColor) + ">" + text + "</color>";
+		}
+		if (tank.RemovedUl.TryGetValue(row.Identifier, out long removed) && removed > 0)
+		{
+			return " <color=#" + TankCleanColor + ">(-" + L10n.FormatVolume(removed) + ")</color>";
+		}
+		return string.Empty;
+	}
+
+	private string TankTooltip(ComponentRow row)
+	{
+		if (tank == null || tank.FishCount == 0 || row == null)
+		{
+			return string.Empty;
+		}
+		if (row.Identifier == "water")
+		{
+			string text = "\n\n" + L10n.T("tank_tt_fish", tank.FishCount, L10n.FormatVolume(tank.WasteUl), L10n.FormatVolume(tank.CleanUl));
+			text += "\n" + L10n.T(tank.Starved ? "tank_tt_starved" : "tank_tt_ok", L10n.FormatVolume(tank.WasteUl));
+			if (tank.MaxWaterUl > tank.MinWaterUl)
+			{
+				text += "\n" + L10n.T("tank_tt_max", L10n.FormatVolume(tank.MaxWaterUl));
+			}
+			return text + "\n" + L10n.T("tank_tt_floor");
+		}
+		if (tank.RemovedUl.TryGetValue(row.Identifier, out long removed))
+		{
+			tank.FloorUl.TryGetValue(row.Identifier, out long floor);
+			return "\n\n" + L10n.T("tank_tt_removed", L10n.FormatVolume(removed), L10n.FormatVolume(floor));
+		}
+		return string.Empty;
+	}
+
 	private void LayoutRowLabel(RowView row)
 	{
 		if (ShowSpectrum)
@@ -2026,6 +2148,7 @@ internal sealed class ScannerPanel : IDisposable
 			LayoutSpectrumRowLabel(row);
 			return;
 		}
+		row.Volume.enableAutoSizing = false;
 		float num =(RowBars ? barLeft : (viewWidth - PercentWidth - (ShowSpectrum ? 12f : 4f)));
 		float num2 = Mathf.Ceil(row.Volume.GetPreferredValues(row.Volume.text).x) + 2f;
 		bool hasDrop = row.Drop != null && row.Drop.gameObject.activeSelf;
@@ -2045,6 +2168,12 @@ internal sealed class ScannerPanel : IDisposable
 	{
 		float squareX = viewWidth - PercentWidth - 8f;
 		float volumeWidth = Mathf.Ceil(row.Volume.GetPreferredValues(row.Volume.text).x) + 2f;
+		// Keep room for the name: a long suffix shrinks (auto size) instead of pushing the name out.
+		float maxVolumeWidth = Mathf.Max(40f, squareX - 6f - 18f - 6f - 90f);
+		row.Volume.enableAutoSizing = volumeWidth > maxVolumeWidth;
+		row.Volume.fontSizeMax = row.Volume.fontSize;
+		row.Volume.fontSizeMin = 8f;
+		volumeWidth = Mathf.Min(volumeWidth, maxVolumeWidth);
 		float volumeX = squareX - 6f - volumeWidth;
 		TopLeft(row.Volume.rectTransform, volumeX, 0f, volumeWidth, RowHeight);
 		float nameRight = volumeX - 6f;

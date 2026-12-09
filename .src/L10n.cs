@@ -103,7 +103,19 @@ internal static class L10n
 		["thr_chlorine_under"] = "Below 0.7 %: chlorine no longer removes it",
 		["thr_fish"] = "Tilapia cleans it down to {0}",
 		["temp_line"] = "{0}: {1}",
-		["pin_click"] = "Click: pin / unpin"
+		["pin_click"] = "Click: pin / unpin",
+		["tank_water_min"] = "(need > {0})",
+				["tank_tt_fish"] = "Fish tank: {0} cleaning fish\nWaste per night: {1} (taken from the water first)\nCleaning per night: {2} each of heavy metal, chem. and phys. contaminant",
+		["tank_tt_ok"] = "Water left after the waste: cleaning runs tonight",
+		["tank_tt_starved"] = "Not enough water: the waste ({0}) uses it all up, NO cleaning tonight",
+		["tank_tt_max"] = "Above {0} water the residual floor slows tonight's cleaning",
+		["tank_tt_floor"] = "Less water = lower floor (heavy metal 0.25 %, chem. 0.16 %, phys. 0.07 % of the water)",
+		["tank_tt_removed"] = "Fish remove tonight: {0}\nFloor at this water level: {1}",
+		["ex_alcohol_max"] = "(max: cap {0} · coffee {1})",
+		["ex_free"] = "{0} mush left",
+		["ex_over"] = "{0} mush too much",
+		["ex_mush_max"] = "(max {0})",
+		["ex_tt"] = "Full yield needs enough alcohol (it is not used up):\nDream/nightmare cap mush: at most 1/5 of the alcohol in the container, 40-49 °C\nCoffee mush: alcohol >= 5x the 15 % processed per second, so at most 4/3 of the alcohol, from 50 °C\nProcessed mush is gone, so you can pour in more over time"
 	};
 
 
@@ -159,7 +171,19 @@ internal static class L10n
 		["thr_chlorine_under"] = "Unter 0,7 %: Chlor baut nichts mehr ab",
 		["thr_fish"] = "Tilapia reinigt bis {0}",
 		["temp_line"] = "{0}: {1}",
-		["pin_click"] = "Klick: anheften / lösen"
+		["pin_click"] = "Klick: anheften / lösen",
+		["tank_water_min"] = "(nötig > {0})",
+				["tank_tt_fish"] = "Fischtank: {0} reinigende Fische\nAbfall pro Nacht: {1} (wird zuerst aus dem Wasser gemacht)\nReinigung pro Nacht: je {2} Schwermetall, chem. und phys. Verunreinigung",
+		["tank_tt_ok"] = "Nach dem Abfall bleibt Wasser übrig: Reinigung läuft heute Nacht",
+		["tank_tt_starved"] = "Zu wenig Wasser: Der Abfall ({0}) verbraucht alles, heute Nacht KEINE Reinigung",
+		["tank_tt_max"] = "Über {0} Wasser bremst der Restwert die Reinigung heute Nacht",
+		["tank_tt_floor"] = "Weniger Wasser = niedrigerer Restwert (Schwermetall 0,25 %, chem. 0,16 %, phys. 0,07 % des Wassers)",
+		["tank_tt_removed"] = "Fische entfernen heute Nacht: {0}\nRestwert bei dieser Wassermenge: {1}",
+		["ex_alcohol_max"] = "(max: Kappe {0} · Kaffee {1})",
+		["ex_free"] = "noch {0} Brei",
+		["ex_over"] = "{0} Brei zu viel",
+		["ex_mush_max"] = "(max {0})",
+		["ex_tt"] = "Voller Ertrag braucht genug Alkohol (wird nicht verbraucht):\nTraum-/Albtraumkappenbrei: höchstens 1/5 des Alkohols im Behälter, 40-49 °C\nKaffeebrei: Alkohol >= 5x die 15 %, die pro Sekunde verarbeitet werden, also höchstens 4/3 des Alkohols, ab 50 °C\nVerarbeiteter Brei ist weg, du kannst also nach und nach nachkippen"
 	};
 
 	private static bool germanLabels;
