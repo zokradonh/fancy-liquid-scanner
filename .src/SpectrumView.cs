@@ -90,6 +90,9 @@ internal sealed class SpectrumView
 
 		internal string Subject;
 
+		/// <summary>Range events of modelled reactions: the <see cref="ReactionForecast.Key"/> whose card replaces the line.</summary>
+		internal string Key;
+
 		internal bool IsRange => To > From;
 	}
 
@@ -220,6 +223,15 @@ internal sealed class SpectrumView
 		ScannerPanel.TopLeft(stripRect, 0f, 0f, Width, StripHeight);
 		strip = stripRect.gameObject.AddComponent<QuadGraphic>();
 		strip.raycastTarget = false;
+		RectTransform backRect = ScannerPanel.Child("ReactionCardBacks", root);
+		ScannerPanel.TopLeft(backRect, 0f, 0f, Width, 10f);
+		cardBack = backRect.gameObject.AddComponent<QuadGraphic>();
+		cardBack.raycastTarget = false;
+		RectTransform cardRect = ScannerPanel.Child("ReactionCards", root);
+		ScannerPanel.TopLeft(cardRect, 0f, 0f, Width, 10f);
+		cardGraphic = cardRect.gameObject.AddComponent<QuadGraphic>();
+		cardGraphic.raycastTarget = false;
+		cardRoot = cardRect;
 		for (int k = 0; k < eventLines.Length; k++)
 		{
 			eventLines[k] = Loose(makeText(root, "TempEvent" + k, 11f, LabelColor, TextAlignmentOptions.Left));
@@ -382,22 +394,29 @@ internal sealed class SpectrumView
 			}
 		}
 		chart.Commit();
-		RenderTemperature(temperature, events);
+		RenderTemperature(temperature, events, snapshot.Rows);
 	}
 
-	private void RenderTemperature(double? temperature, List<TempEvent> events)
+	private void RenderTemperature(double? temperature, List<TempEvent> events, IReadOnlyList<ComponentRow> rows)
 	{
 		float y0 = ChartHeight + ZoneLabelHeight + TempGap;
 		bool show = temperature.HasValue || events.Count > 0;
 		tempTitle.gameObject.SetActive(show);
 		tempValue.gameObject.SetActive(show);
 		strip.gameObject.SetActive(show);
+		forecasts = temperature.HasValue ? ReactionForecast.Predict(rows, temperature.Value) : new List<ReactionForecast>();
+		ReactionIds.Clear();
+		foreach (ReactionForecast forecast in forecasts)
+		{
+			ReactionIds.UnionWith(forecast.Ids);
+		}
 		if (!show)
 		{
 			foreach (TextMeshProUGUI line in eventLines)
 			{
 				line.gameObject.SetActive(false);
 			}
+			RenderCards(0f, rows);
 			Height = ChartHeight + ZoneLabelHeight + 4f;
 			return;
 		}
@@ -435,16 +454,20 @@ internal sealed class SpectrumView
 			strip.Add(m, 4f, 2f, 14f, MarkerColor);
 		}
 		strip.Commit();
+		// Running reactions as cards right under the strip; their range lines are not repeated below.
+		float cardsTop = stripTop + StripHeight + 2f;
+		float cardsHeight = RenderCards(cardsTop, rows);
 		// Event list: the ones closest to the current temperature, shown in temperature order.
-		List<TempEvent> shown = new List<TempEvent>(events);
+		List<TempEvent> shown = events.FindAll((TempEvent ev) => ev.Key == null || !forecasts.Exists((ReactionForecast f) => f.Key == ev.Key));
+		int maxEvents = (forecasts.Count > 0) ? 3 : MaxEvents;
 		float current = temperature.HasValue ? (float)temperature.Value : 26f;
 		shown.Sort((TempEvent l, TempEvent r) => Distance(l, current).CompareTo(Distance(r, current)));
-		if (shown.Count > MaxEvents)
+		if (shown.Count > maxEvents)
 		{
-			shown.RemoveRange(MaxEvents, shown.Count - MaxEvents);
+			shown.RemoveRange(maxEvents, shown.Count - maxEvents);
 		}
 		shown.Sort((TempEvent l, TempEvent r) => l.From.CompareTo(r.From));
-		float lineTop = stripTop + StripHeight + 2f;
+		float lineTop = cardsTop + cardsHeight;
 		for (int i = 0; i < eventLines.Length; i++)
 		{
 			TextMeshProUGUI line = eventLines[i];
@@ -458,6 +481,232 @@ internal sealed class SpectrumView
 			}
 		}
 		Height = lineTop + (float)shown.Count * EventLine + 4f;
+	}
+
+	private sealed class CardLine
+	{
+		internal TextMeshProUGUI Name;
+
+		internal TextMeshProUGUI Rate;
+
+		internal TextMeshProUGUI Total;
+	}
+
+	private const float CardLineHeight = 15f;
+
+	private const float CardPad = 3f;
+
+	private const float CardGap = 4f;
+
+	private static readonly Color CardText = new Color32(214, 208, 222, byte.MaxValue);
+
+	private static readonly Color CardColor = new Color32(36, 31, 50, byte.MaxValue);
+
+	private static readonly Color WarnColor = new Color32(224, 137, 106, byte.MaxValue);
+
+	private static readonly Color GainColor = new Color32(111, 191, 90, byte.MaxValue);
+
+	private static readonly Color BarEmpty = new Color32(58, 52, 70, byte.MaxValue);
+
+	private readonly QuadGraphic cardBack;
+
+	private readonly QuadGraphic cardGraphic;
+
+	private readonly RectTransform cardRoot;
+
+	private readonly List<CardLine> cardLines = new List<CardLine>();
+
+	private readonly List<CustomUITooltipTrigger> cardHits = new List<CustomUITooltipTrigger>();
+
+	private List<ReactionForecast> forecasts = new List<ReactionForecast>();
+
+	/// <summary>Liquids a running reaction card already explains: the rows leave out their change and extraction hints.</summary>
+	internal readonly HashSet<string> ReactionIds = new HashSet<string>();
+
+	private CardLine Line(int index)
+	{
+		while (cardLines.Count <= index)
+		{
+			int i = cardLines.Count;
+			cardLines.Add(new CardLine
+			{
+				Name = Loose(makeText(root, "CardName" + i, 11f, LabelColor, TextAlignmentOptions.Left)),
+				Rate = Loose(makeText(root, "CardRate" + i, 11f, LabelColor, TextAlignmentOptions.Right)),
+				Total = Loose(makeText(root, "CardTotal" + i, 11f, LabelColor, TextAlignmentOptions.Right))
+			});
+		}
+		return cardLines[index];
+	}
+
+	private CustomUITooltipTrigger CardHit(int index)
+	{
+		while (cardHits.Count <= index)
+		{
+			RectTransform rect = ScannerPanel.Child("CardHit" + cardHits.Count, root);
+			Image image = rect.gameObject.AddComponent<Image>();
+			image.color = Color.clear;
+			image.raycastTarget = true;
+			cardHits.Add(rect.gameObject.AddComponent<CustomUITooltipTrigger>());
+		}
+		return cardHits[index];
+	}
+
+	private static string Rate(long ul)
+	{
+		return (ul < 0 ? "−" : "+") + L10n.FormatVolume(Math.Abs(ul)) + "/s";
+	}
+
+	private static string Amount(long ul)
+	{
+		return (ul < 0 ? "−" : "+") + L10n.FormatVolume(Math.Abs(ul));
+	}
+
+	private static string Duration(int seconds)
+	{
+		if (seconds >= ReactionForecast.Limit)
+		{
+			return L10n.T("rx_long");
+		}
+		if (seconds < 60)
+		{
+			return L10n.T("rx_done", seconds + " s");
+		}
+		return L10n.T("rx_done", (seconds / 60) + " min " + (seconds % 60).ToString("00") + " s");
+	}
+
+	private static Color KindOf(string id)
+	{
+		return ScannerPanel.KindColor(ComponentRow.Classify(id));
+	}
+
+	/// <summary>
+	/// One card per running reaction, as a small table with exact values:
+	/// header (reaction, time until done) · consumed liquids · capacity bar (extractions) · products · heat losses.
+	/// Columns: name, change in the coming second, change until the reaction stops.
+	/// </summary>
+	private float RenderCards(float top, IReadOnlyList<ComponentRow> rows)
+	{
+		cardGraphic.Clear();
+		cardBack.Clear();
+		ScannerPanel.TopLeft(cardRoot, 0f, 0f - top, Width, 10f);
+		ScannerPanel.TopLeft((RectTransform)cardBack.transform, 0f, 0f - top, Width, 10f);
+		Dictionary<string, ComponentRow> present = new Dictionary<string, ComponentRow>();
+		foreach (ComponentRow row in rows)
+		{
+			present[row.Identifier] = row;
+		}
+		int used = 0;
+		int hitsUsed = 0;
+		float y = 0f;
+		foreach (ReactionForecast card in forecasts)
+		{
+			float cardTop = y;
+			y += CardPad;
+			SetLine(Line(used++), y, L10n.T(card.TitleKey, NameOf(card.Product)), ReactionColor, string.Empty, Duration(card.Seconds), MarkerColor);
+			y += CardLineHeight;
+			foreach (ReactionForecast.Flow flow in card.Inputs)
+			{
+				present.TryGetValue(flow.Id, out ComponentRow row);
+				string name = NameOf(flow.Id) + " <color=#" + ColorUtility.ToHtmlStringRGB(LabelColor) + ">" + L10n.FormatVolume(row?.AmountUl ?? 0) + "</color>";
+				cardGraphic.Add(6f, y + 6f, 4f, 4f, KindOf(flow.Id));
+				SetLine(Line(used++), y, name, CardText, Rate(flow.FirstTick), Amount(flow.Total), WarnColor);
+				y += CardLineHeight;
+			}
+			if (card.SubjectMaxUl > 0)
+			{
+				bool full = card.Yield >= card.MaxYield;
+				bool over = card.SubjectUl > card.SubjectMaxUl;
+				const float barX = 14f;
+				const float barW = 80f;
+				float filled = Mathf.Round(barW * Mathf.Clamp01(card.SubjectUl / (float)card.SubjectMaxUl));
+				cardGraphic.Add(barX, y + 5f, barW, 6f, BarEmpty);
+				cardGraphic.Add(barX, y + 5f, filled, 6f, over ? WarnColor : GainColor);
+				if (over)
+				{
+					// The part above the limit sticks out of the bar in red.
+					float extra = Mathf.Min(8f, Mathf.Round(barW * (card.SubjectUl - card.SubjectMaxUl) / (float)card.SubjectMaxUl));
+					cardGraphic.Add(barX + barW + 2f, y + 5f, Mathf.Max(2f, extra), 6f, WarnColor);
+				}
+				string capacity = L10n.FormatVolume(card.SubjectUl) + " / " + L10n.FormatVolume(card.SubjectMaxUl);
+				string yield = full ? L10n.T("rx_full") : L10n.T("rx_yield", L10n.Number(card.Yield * 100.0, 0) + " %", L10n.Number(card.MaxYield * 100.0, 1).Replace(",0", string.Empty).Replace(".0", string.Empty) + " %");
+				SetLine(Line(used++), y, string.Empty, CardText, string.Empty, capacity + " · " + yield, full && !over ? GainColor : WarnColor);
+				y += CardLineHeight;
+			}
+			foreach (ReactionForecast.Flow flow in card.Outputs)
+			{
+				present.TryGetValue(flow.Id, out ComponentRow row);
+				cardGraphic.Add(6f, y + 4f, 2f, 8f, GainColor);
+				cardGraphic.Add(8f, y + 6f, 2f, 4f, GainColor);
+				cardGraphic.Add(10f, y + 7f, 2f, 2f, GainColor);
+				SetLine(Line(used++), y, NameOf(flow.Id), CardText, Rate(flow.FirstTick), Amount(flow.Total), GainColor);
+				y += CardLineHeight;
+			}
+			foreach (ReactionForecast.Flow flow in card.Losses)
+			{
+				cardGraphic.Add(7f, y + 4f, 2f, 5f, WarnColor);
+				cardGraphic.Add(7f, y + 10f, 2f, 2f, WarnColor);
+				SetLine(Line(used++), y, L10n.T("rx_decay", NameOf(flow.Id)), WarnColor, Rate(flow.FirstTick), Amount(flow.Total), WarnColor);
+				y += CardLineHeight;
+			}
+			y += CardPad;
+			// Card background and a reaction-colored edge on the left.
+			cardBack.Add(0f, cardTop, Width, y - cardTop, CardColor);
+			cardBack.Add(0f, cardTop, 2f, y - cardTop, ReactionColor);
+			CustomUITooltipTrigger hit = CardHit(hitsUsed++);
+			hit.gameObject.SetActive(true);
+			ScannerPanel.TopLeft((RectTransform)hit.transform, 0f, 0f - top - cardTop, Width, y - cardTop);
+			hit.tooltipText = CardTooltip(card, present);
+			y += CardGap;
+		}
+		cardBack.Commit();
+		cardGraphic.Commit();
+		for (int i = used; i < cardLines.Count; i++)
+		{
+			cardLines[i].Name.gameObject.SetActive(false);
+			cardLines[i].Rate.gameObject.SetActive(false);
+			cardLines[i].Total.gameObject.SetActive(false);
+		}
+		for (int i = hitsUsed; i < cardHits.Count; i++)
+		{
+			cardHits[i].gameObject.SetActive(false);
+		}
+		return y;
+
+		void SetLine(CardLine line, float lineY, string name, Color nameColor, string rate, string total, Color numberColor)
+		{
+			float abs = top + lineY;
+			line.Name.gameObject.SetActive(name.Length > 0);
+			line.Rate.gameObject.SetActive(rate.Length > 0);
+			line.Total.gameObject.SetActive(total.Length > 0);
+			line.Name.richText = true;
+			line.Name.text = name;
+			line.Name.color = nameColor;
+			line.Rate.text = rate;
+			line.Rate.color = numberColor;
+			line.Total.text = total;
+			line.Total.color = numberColor;
+			bool wideTotal = rate.Length == 0;
+			ScannerPanel.TopLeft(line.Name.rectTransform, 14f, 0f - abs, wideTotal ? 200f : 156f, CardLineHeight);
+			ScannerPanel.TopLeft(line.Rate.rectTransform, 170f, 0f - abs, 74f, CardLineHeight);
+			ScannerPanel.TopLeft(line.Total.rectTransform, wideTotal ? 104f : 244f, 0f - abs, wideTotal ? Width - 108f : 72f, CardLineHeight);
+		}
+	}
+
+	private string CardTooltip(ReactionForecast card, Dictionary<string, ComponentRow> present)
+	{
+		float to = card.Key == "coffee_alcohol" ? BoilingPoint("alcohol", card.To) : card.To;
+		string text = L10n.T(card.TitleKey, NameOf(card.Product)) + " · " + Mathf.RoundToInt(card.From) + "-" + Mathf.RoundToInt(to) + " °C\n" + L10n.T("rx_tt_columns");
+		if (card.Solvent != null && present.TryGetValue(card.Solvent, out ComponentRow solvent))
+		{
+			text += "\n" + L10n.T("rx_tt_solvent", solvent.Name, solvent.VolumeText);
+		}
+		if (card.SubjectMaxUl > 0)
+		{
+			long free = card.SubjectMaxUl - card.SubjectUl;
+			text += "\n" + L10n.T(free >= 0 ? "ex_free" : "ex_over", L10n.FormatVolume(Math.Abs(free)));
+			text += "\n\n" + L10n.T("ex_tt");
+		}
+		return text + "\n\n" + L10n.T("rx_tt_constant");
 	}
 
 	private static float Distance(TempEvent ev, float t)
@@ -623,10 +872,11 @@ internal sealed class SpectrumView
 				Subject = subject
 			});
 		}
-		void Range(string subject, float from, float to, string key, string product)
+		void Range(string subject, float from, float to, string key, string product, string reaction)
 		{
 			list.Add(new TempEvent
 			{
+				Key = reaction,
 				From = from,
 				To = to,
 				Text = L10n.T(key, NameOf(product)),
@@ -673,27 +923,27 @@ internal sealed class SpectrumView
 		float alcoholBoil = BoilingPoint("alcohol", 78.37f);
 		if (Has("dream_cap_mush") && Has("alcohol"))
 		{
-			Range("dream_cap_mush", 40f, 49f, "rx_extract", "dream_cap_extract");
+			Range("dream_cap_mush", 40f, 49f, "rx_extract", "dream_cap_extract", "dream_cap");
 		}
 		if (Has("nightmare_cap_mush") && Has("alcohol"))
 		{
-			Range("nightmare_cap_mush", 40f, 49f, "rx_extract", "nightmare_extract");
+			Range("nightmare_cap_mush", 40f, 49f, "rx_extract", "nightmare_extract", "nightmare_cap");
 		}
 		if (Has("coffee_mush") && Has("alcohol"))
 		{
-			Range("coffee_mush", 50f, alcoholBoil, "rx_extract_alcohol", "caffeine");
+			Range("coffee_mush", 50f, alcoholBoil, "rx_extract_alcohol", "caffeine", "coffee_alcohol");
 		}
 		if (Has("coffee_mush") && Has("water"))
 		{
-			Range("coffee_mush", 80f, BoilingPoint("water", 100f), "rx_extract_water", "caffeine");
+			Range("coffee_mush", 80f, BoilingPoint("water", 100f), "rx_extract_water", "caffeine", "coffee_water");
 		}
 		if (Has("dream_cap_extract") && Has("reducing_agent") && Has("lipobond_agent"))
 		{
-			Range("dream_cap_extract", 45f, 55f, "rx_reaction", "nomore");
+			Range("dream_cap_extract", 45f, 55f, "rx_reaction", "nomore", "nomore");
 		}
 		if (Has("methylol") && Has("reducing_agent"))
 		{
-			Range("methylol", 110f, 130f, "rx_reaction", "fanta");
+			Range("methylol", 110f, 130f, "rx_reaction", "fanta", "methylol");
 		}
 		// Reactions other mods added through ScannerRecipes.Collect.
 		if (recipes != null)

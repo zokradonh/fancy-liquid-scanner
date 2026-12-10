@@ -34,6 +34,19 @@ internal sealed class ScannerPanel : IDisposable
 
 		internal Color DeltaColor;
 
+		/// <summary>Second line of a crowded row: the colored suffix (extraction / tank / recipe hints).</summary>
+		internal TextMeshProUGUI Detail;
+
+		internal CustomUITooltipTrigger DetailTooltip;
+
+		/// <summary>Plain volume text and the colored suffix behind it.</summary>
+		internal string VolumeBase = string.Empty;
+
+		internal string Suffix = string.Empty;
+
+		/// <summary>True when name, change, volume and suffix do not fit one line: change and suffix move below.</summary>
+		internal bool TwoLine;
+
 		internal readonly RectTransform Root;
 
 		internal readonly TextMeshProUGUI Name;
@@ -291,6 +304,9 @@ internal sealed class ScannerPanel : IDisposable
 
 	/// <summary>Total height of the row list including pin gap and group headers.</summary>
 	private float listHeight;
+
+	/// <summary>Height of the pinned rows above the divider (rows can be one or two lines).</summary>
+	private float pinnedListHeight;
 
 	private int groupCount;
 
@@ -806,7 +822,7 @@ internal sealed class ScannerPanel : IDisposable
 				text = L10n.T("mem_delta", Signed(value));
 			}
 		}
-		else if (ShowChanges && changes.TryGet(data.Identifier, out var change, out _))
+		else if (ShowChanges && !spectrum.ReactionIds.Contains(data.Identifier) && changes.TryGet(data.Identifier, out var change, out _))
 		{
 			value = change.RatePerSecond;
 			if (Math.Round(value) != 0.0)
@@ -1001,15 +1017,26 @@ internal sealed class ScannerPanel : IDisposable
 		spectrum.SetTop(0f);
 		spectrum.Render(snapshot, ReadTemperature(val), pins, recipes, Comparing ? ScannerMemory.Percentages() : null);
 		spectrumHeight = spectrum.Height;
+		while (rows.Count < list.Count)
+		{
+			rows.Add(CreateRow(rows.Count));
+		}
+		// Texts first: whether a row needs a second line decides the row positions below.
+		for (int p = 0; p < list.Count; p++)
+		{
+			PrepareRowTexts(rows[p], list[p]);
+		}
 		float[] rowY = new float[list.Count];
 		List<(ComponentKind Kind, float Y)> headers = new List<(ComponentKind, float)>();
 		float listY = 0f;
 		ComponentKind? lastKind = null;
+		pinnedListHeight = 0f;
 		for (int r = 0; r < list.Count; r++)
 		{
 			bool pinnedRow = r < pinnedCount;
 			if (!pinnedRow && r == pinnedCount && pinnedCount > 0)
 			{
+				pinnedListHeight = listY;
 				listY += 6f;
 			}
 			if (!pinnedRow && list[r].Kind != lastKind)
@@ -1019,7 +1046,7 @@ internal sealed class ScannerPanel : IDisposable
 				lastKind = list[r].Kind;
 			}
 			rowY[r] = listY;
-			listY += RowHeight;
+			listY += RowHeightOf(rows[r]);
 		}
 		listHeight = listY;
 		groupCount = headers.Count;
@@ -1058,10 +1085,6 @@ internal sealed class ScannerPanel : IDisposable
 			waterHeading.text = L10n.ItemHeading(val);
 			waterVolume.text = L10n.T("total_volume", snapshot.TotalVolumeText) + MemoryTotalSuffix(snapshot);
 		}
-		while (rows.Count < list.Count)
-		{
-			rows.Add(CreateRow(rows.Count));
-		}
 		long evaporativeUl = 0L;
 		foreach (ComponentRow evapRow in snapshot.Rows)
 		{
@@ -1080,30 +1103,18 @@ internal sealed class ScannerPanel : IDisposable
 				ComponentRow componentRow = list[num6];
 				bool flag = num6 < pinnedCount;
 				rowView.Root.SetParent(content, false);
-				TopLeft(rowView.Root, 0f, 0f - rowY[num6], viewWidth, RowHeight);
+				TopLeft(rowView.Root, 0f, 0f - rowY[num6], viewWidth, RowHeightOf(rowView));
 				rowView.Identifier = componentRow.Identifier;
 				rowView.Pin.color = (flag ? ThemeColor : Color.Lerp(ScreenColor, BodyTextColor, 0.55f));
 				rowView.Pin.Pinned = flag;
 				rowView.Pin.SetVerticesDirty();
 				rowView.PinTooltip.tooltipText = L10n.T(flag ? "unpin" : "pin");
-				rowView.Name.fontSize = FontSize;
 				rowView.Percent.fontSize = FontSize + 1;
 				TopLeft(rowView.Pin.rectTransform, 0f, 0f, 18f, RowHeight);
 				// Category square; the spectrum above already shows the amounts.
 				TopLeft(rowView.Square.rectTransform, viewWidth - PercentWidth - 8f, Mathf.Round((0f - (RowHeight - 6f)) * 0.5f), 6f, 6f);
 				rowView.Square.color = KindColor(componentRow.Kind);
 				TopLeft(rowView.Percent.rectTransform, viewWidth - PercentWidth, 0f, PercentWidth, RowHeight);
-				rowView.Name.text = componentRow.Name;
-				// Volume on the right (small, dimmed) so the name gets the row; long names shrink before they are cut.
-				rowView.Volume.text = componentRow.VolumeText + RowSuffix(componentRow);
-				rowView.Volume.fontSize = Mathf.Max(9, FontSize - 2);
-				rowView.Volume.color = Color.Lerp(BodyTextColor, ScreenColor, 0.35f);
-				rowView.Volume.alignment = TextAlignmentOptions.MidlineRight;
-				rowView.Name.enableAutoSizing = true;
-				rowView.Name.fontSizeMax = FontSize;
-				rowView.Name.fontSizeMin = Mathf.Max(9, FontSize - 4);
-				UpdateDelta(rowView, componentRow);
-				rowView.Drop.gameObject.SetActive(componentRow.Evaporative);
 				if (componentRow.Evaporative)
 				{
 					rowView.DropTooltip.tooltipText = L10n.T("evap_tooltip", componentRow.Name, L10n.FormatVolume(evaporativeUl), evapState);
@@ -1113,6 +1124,7 @@ internal sealed class ScannerPanel : IDisposable
 				rowView.Tooltip.tooltipText = L10n.T("component_tooltip", componentRow.Name, componentRow.VolumeText, componentRow.PercentText) + "\n" + L10n.T("amount_exact", componentRow.AmountUl) + (componentRow.Evaporative ? ("\n" + L10n.T("evap_row_hint")) : string.Empty) + DeltaTooltip(componentRow) + TankTooltip(componentRow) + ExtractionTooltip(componentRow) + recipes.Tooltip(componentRow.Identifier);
 				rowView.VolumeTooltip.tooltipText = rowView.Tooltip.tooltipText;
 				rowView.PercentTooltip.tooltipText = rowView.Tooltip.tooltipText;
+				rowView.DetailTooltip.tooltipText = rowView.Tooltip.tooltipText;
 			}
 		}
 		RectTransform obj = content;
@@ -1496,7 +1508,7 @@ internal sealed class ScannerPanel : IDisposable
 		bool flag = chem != null && HasChemicalEffects();
 		float num = (hasBottomAction ? 0f : 70f);
 		float num2 = ((chem != null && !flag) ? 65f : 0f);
-		string text = fixedHeightSetting.Value + "|" + ShellHeight + "|" + hasBottomAction + "|" + flag + "|" + FontSize + "|" + RowSpacing + "|" + pinnedCount + "|" + rowCount + "|" + template.font.GetInstanceID() + "|" + spectrumHeight + "|" + listHeight;
+		string text = fixedHeightSetting.Value + "|" + ShellHeight + "|" + hasBottomAction + "|" + flag + "|" + FontSize + "|" + RowSpacing + "|" + pinnedCount + "|" + rowCount + "|" + template.font.GetInstanceID() + "|" + spectrumHeight + "|" + listHeight + "|" + pinnedListHeight;
 		if (layoutKey == text)
 		{
 			return;
@@ -1554,7 +1566,7 @@ internal sealed class ScannerPanel : IDisposable
 		pinnedViewport.gameObject.SetActive(false);
 		pinDivider.SetParent(content, false);
 		pinDivider.gameObject.SetActive(num20 > 0f);
-		TopLeft(pinDivider, 18f, (float)(-pinnedCount) * RowHeight - 2f, viewWidth - 18f, 1f);
+		TopLeft(pinDivider, 18f, 0f - pinnedListHeight - 2f, viewWidth - 18f, 1f);
 		TopLeft(viewport, 0f, 0f - spectrumHeight, viewWidth, viewHeight);
 		TopLeft((RectTransform)scroll.verticalScrollbar.transform, 314f, 0f - spectrumHeight, 6f, viewHeight);
 		scroll.verticalScrollbar.gameObject.SetActive(flag3);
@@ -1778,6 +1790,11 @@ internal sealed class ScannerPanel : IDisposable
 		row.Delta = Text(val, "Delta", 11f, BodyTextColor, TextAlignmentOptions.MidlineRight);
 		row.Delta.overflowMode = TextOverflowModes.Overflow;
 		row.Delta.gameObject.SetActive(false);
+		row.Detail = Text(val, "Detail", 11f, BodyTextColor, TextAlignmentOptions.MidlineRight);
+		row.Detail.richText = true;
+		row.Detail.raycastTarget = true;
+		row.DetailTooltip = row.Detail.gameObject.AddComponent<CustomUITooltipTrigger>();
+		row.Detail.gameObject.SetActive(false);
 		Button obj2 = val6.gameObject.AddComponent<Button>();
 		obj2.targetGraphic = (Graphic)(object)row.Pin;
 		obj2.onClick.AddListener((UnityAction)delegate
@@ -1799,8 +1816,9 @@ internal sealed class ScannerPanel : IDisposable
 	/// <summary>Alcohol row: how much mush still fits at full yield. Mush rows: their own limit, red when over.</summary>
 	private string ExtractionSuffix(ComponentRow row)
 	{
-		if (row == null || (tank != null && tank.FishCount > 0))
+		if (row == null || (tank != null && tank.FishCount > 0) || spectrum.ReactionIds.Contains(row.Identifier))
 		{
+			// A running reaction card shows the capacity with exact numbers already.
 			return string.Empty;
 		}
 		long alcohol = ExtractionLimit.Amount(currentRows, "alcohol");
@@ -1905,10 +1923,74 @@ internal sealed class ScannerPanel : IDisposable
 		return Mathf.Ceil(row.Delta.GetPreferredValues(row.Delta.text).x) + 2f;
 	}
 
-	/// <summary>Spectrum rows: [pin] name ... [drop] volume [square] percent. The name takes all remaining width.</summary>
+	/// <summary>Height of the second line of a crowded row.</summary>
+	private float DetailHeight => Mathf.Round(15f * (float)FontSize / 13f);
+
+	private float RowHeightOf(RowView row)
+	{
+		return RowHeight + (row.TwoLine ? DetailHeight : 0f);
+	}
+
+	/// <summary>
+	/// Sets name, volume, change and suffix of a row and decides whether it needs a second line.
+	/// Runs before the rows are positioned; the decision uses the narrow width (with scrollbar) so it cannot flip-flop.
+	/// </summary>
+	private void PrepareRowTexts(RowView row, ComponentRow data)
+	{
+		row.Name.text = data.Name;
+		row.Name.fontSize = FontSize;
+		row.Name.enableAutoSizing = true;
+		row.Name.fontSizeMax = FontSize;
+		row.Name.fontSizeMin = Mathf.Max(9, FontSize - 4);
+		row.VolumeBase = data.VolumeText;
+		row.Suffix = RowSuffix(data).Trim();
+		row.Volume.fontSize = Mathf.Max(9, FontSize - 2);
+		row.Volume.color = Color.Lerp(BodyTextColor, ScreenColor, 0.35f);
+		row.Volume.alignment = TextAlignmentOptions.MidlineRight;
+		row.Detail.fontSize = Mathf.Max(9, FontSize - 3);
+		row.Detail.color = row.Volume.color;
+		UpdateDelta(row, data);
+		row.Drop.gameObject.SetActive(data.Evaporative);
+		row.TwoLine = false;
+		row.Volume.text = OneLineVolume(row);
+		if (row.Suffix.Length == 0 && DeltaWidth(row) == 0f)
+		{
+			return;
+		}
+		// One line fits when the name keeps its smallest auto size and the volume label needs no shrinking.
+		float width = 320f - 14f;
+		float squareX = width - PercentWidth - 8f;
+		float volumeWidth = Mathf.Ceil(row.Volume.GetPreferredValues(row.Volume.text).x) + 2f;
+		float maxVolumeWidth = Mathf.Max(40f, squareX - 6f - 18f - 6f - 90f);
+		float nameRight = squareX - 6f - volumeWidth - 6f - (data.Evaporative ? DropWidth + 2f : 0f);
+		float deltaWidth = DeltaWidth(row);
+		if (deltaWidth > 0f)
+		{
+			nameRight -= deltaWidth + 4f;
+		}
+		float nameWidth = Mathf.Ceil(row.Name.GetPreferredValues(row.Name.text).x * row.Name.fontSizeMin / row.Name.fontSizeMax) + 2f;
+		row.TwoLine = volumeWidth > maxVolumeWidth || nameWidth > nameRight - 18f;
+		row.Volume.text = OneLineVolume(row);
+	}
+
+	private static string OneLineVolume(RowView row)
+	{
+		return (row.TwoLine || row.Suffix.Length == 0) ? row.VolumeBase : (row.VolumeBase + " " + row.Suffix);
+	}
+
+	/// <summary>
+	/// Spectrum rows: [pin] name ... [change] [drop] volume [square] percent. The name takes all remaining width.
+	/// Crowded rows get a second, smaller line: change on the left under the name, suffix on the right under the volume.
+	/// </summary>
 	private void LayoutRowLabel(RowView row)
 	{
+		row.Detail.gameObject.SetActive(row.TwoLine && row.Suffix.Length > 0);
+		row.Delta.alignment = row.TwoLine ? TextAlignmentOptions.MidlineLeft : TextAlignmentOptions.MidlineRight;
 		float squareX = viewWidth - PercentWidth - 8f;
+		if (row.TwoLine)
+		{
+			LayoutDetailLine(row, squareX);
+		}
 		float volumeWidth = Mathf.Ceil(row.Volume.GetPreferredValues(row.Volume.text).x) + 2f;
 		// Keep room for the name: a long suffix shrinks (auto size) instead of pushing the name out.
 		float maxVolumeWidth = Mathf.Max(40f, squareX - 6f - 18f - 6f - 90f);
@@ -1925,7 +2007,7 @@ internal sealed class ScannerPanel : IDisposable
 			TopLeft(row.Drop.rectTransform, volumeX - 4f - DropWidth, 0f, DropWidth, RowHeight);
 			row.Drop.SetVerticesDirty();
 		}
-		float deltaWidth = DeltaWidth(row);
+		float deltaWidth = row.TwoLine ? 0f : DeltaWidth(row);
 		if (deltaWidth > 0f)
 		{
 			// The name gives way to the change label; it shrinks (auto size) before it is cut.
@@ -1934,6 +2016,33 @@ internal sealed class ScannerPanel : IDisposable
 			TopLeft(row.Delta.rectTransform, nameRight + 2f, 0f, deltaWidth, RowHeight);
 		}
 		TopLeft(row.Name.rectTransform, 18f, 0f, Mathf.Max(0f, nameRight - 18f), RowHeight);
+	}
+
+	/// <summary>Second line: change under the name, suffix right-aligned up to the square; the suffix shrinks before it is cut.</summary>
+	private void LayoutDetailLine(RowView row, float squareX)
+	{
+		float y = Mathf.Round(-RowHeight + 3f);
+		float left = 18f;
+		float deltaWidth = DeltaWidth(row);
+		if (deltaWidth > 0f)
+		{
+			TopLeft(row.Delta.rectTransform, left, y, deltaWidth, DetailHeight);
+			left += deltaWidth + 8f;
+		}
+		if (!row.Detail.gameObject.activeSelf)
+		{
+			return;
+		}
+		row.Detail.text = row.Suffix;
+		float right = squareX - 6f;
+		float available = Mathf.Max(20f, right - left);
+		float detailWidth = Mathf.Ceil(row.Detail.GetPreferredValues(row.Detail.text).x) + 2f;
+		row.Detail.enableAutoSizing = detailWidth > available;
+		row.Detail.fontSizeMax = row.Detail.fontSize;
+		row.Detail.fontSizeMin = 8f;
+		row.Detail.overflowMode = TextOverflowModes.Ellipsis;
+		detailWidth = Mathf.Min(detailWidth, available);
+		TopLeft(row.Detail.rectTransform, right - detailWidth, y, detailWidth, DetailHeight);
 	}
 
 	private Scrollbar CreateScrollbar(RectTransform parent)
