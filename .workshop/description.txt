@@ -1,0 +1,22 @@
+A reworked liquid scanner that shows far more about every liquid at a glance.
+
+[h2]Features[/h2]
+[list]
+[*][b]Pixel line spectrum[/b] of every liquid (log scale), with chlorine and tilapia purity thresholds.
+[*][b]Temperature strip[/b] with boiling, decay and reaction temperatures.
+[*]Grouped list with [b]pins[/b], and a droplet marker on evaporative liquids.
+[*][b]Fish tank forecast[/b] and extraction limits.
+[*][b]Live changes[/b] per second behind each row (fading).
+[*][b]Calculator memory[/b] MS / MR / MC to compare two scans.
+[/list]
+
+[h2]For modders[/h2]
+Other mods can add their own reactions and row hints through the public hook [i]FancyLiquidScanner.ScannerRecipes.Collect[/i].
+
+[h2]Notes[/h2]
+[list]
+[*]Labels are in German.
+[*]Do [b]not[/b] enable together with the original Better Liquid Scanner: both rebuild the same scanner panel.
+[/list]
+
+Based on [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3831472187]Better Liquid Scanner[/url] by rikuvunua.
