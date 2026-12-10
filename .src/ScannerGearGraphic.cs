@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace BetterLiquidScanner;
+namespace FancyLiquidScanner;
 
 public sealed class ScannerGearGraphic : MaskableGraphic
 {

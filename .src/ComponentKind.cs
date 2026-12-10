@@ -1,4 +1,4 @@
-namespace BetterLiquidScanner;
+namespace FancyLiquidScanner;
 
 internal enum ComponentKind
 {

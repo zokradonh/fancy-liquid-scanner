@@ -6,7 +6,7 @@ using Object = UnityEngine.Object;
 using UnityEngine.Events;
 using UnityEngine.UI;
 
-namespace BetterLiquidScanner;
+namespace FancyLiquidScanner;
 
 internal sealed class ScannerPanel : IDisposable
 {
@@ -26,6 +26,14 @@ internal sealed class ScannerPanel : IDisposable
 
 		internal CustomUITooltipTrigger PercentTooltip;
 
+		/// <summary>"+12.00 mL/s" (live change, fades) or "M +1.20 mL" (memory comparison).</summary>
+		internal TextMeshProUGUI Delta;
+
+		/// <summary>True while Delta shows a live change that the ticker fades out.</summary>
+		internal bool DeltaLive;
+
+		internal Color DeltaColor;
+
 		internal readonly RectTransform Root;
 
 		internal readonly TextMeshProUGUI Name;
@@ -34,17 +42,18 @@ internal sealed class ScannerPanel : IDisposable
 
 		internal readonly TextMeshProUGUI Percent;
 
-		internal readonly Image Fill;
+		/// <summary>Small category-colored square left of the percentage.</summary>
+		internal readonly Image Square;
 
 		internal readonly CustomUITooltipTrigger Tooltip;
 
-		internal RowView(RectTransform root, TextMeshProUGUI name, TextMeshProUGUI volume, TextMeshProUGUI percent, Image fill, CustomUITooltipTrigger tooltip)
+		internal RowView(RectTransform root, TextMeshProUGUI name, TextMeshProUGUI volume, TextMeshProUGUI percent, Image square, CustomUITooltipTrigger tooltip)
 		{
 			Root = root;
 			Name = name;
 			Volume = volume;
 			Percent = percent;
-			Fill = fill;
+			Square = square;
 			Tooltip = tooltip;
 		}
 	}
@@ -115,37 +124,8 @@ internal sealed class ScannerPanel : IDisposable
 		}
 	}
 
-	private const float ViewHeight = 180f;
-
-	private const float ContentWidth = 320f;
-
-	private const float ScrollbarSpace = 14f;
-
-	private const float MaxBarLeft = 174f;
-
-	private const float PinWidth = 18f;
-
-	private const float LabelBarGap = 4f;
-
-	private const float BarPercentGap = 4f;
-
-	private const float DeviceWidthScale = 0.94f;
-
-	private const float ChemScreenWidth = 348f;
-
-	private const float WaterScreenWidth = 336f;
-
-	private const float LineWidth = 2f;
-
-	private const float TableOffsetY = 6f;
-
-	private const float TitleFontSize = 18f;
-
-	private const float VolumeFontSize = 11f;
-
 	private static readonly Color ScreenColor;
 
-	private static readonly Color TrackColor;
 
 	internal static readonly Color WaterColor;
 
@@ -158,8 +138,6 @@ internal sealed class ScannerPanel : IDisposable
 	private const float DropWidth = 12f;
 
 	private static readonly Color DropColor = new Color32(96, 176, 236, byte.MaxValue);
-
-	private static readonly ComponentKind[] LegendKinds;
 
 	private readonly ChemScannerUIManager chem;
 
@@ -185,13 +163,10 @@ internal sealed class ScannerPanel : IDisposable
 
 	private RectTransform screen;
 
-	private RectTransform screenExtension;
 
 	private RectTransform screenLining;
 
 	private RectTransform viewport;
-
-	private RectTransform order;
 
 	private RectTransform waterHeaderRoot;
 
@@ -211,15 +186,9 @@ internal sealed class ScannerPanel : IDisposable
 
 	private Sprite slicedChemicalSprite;
 
-	private readonly RectTransform[] legendMarks = (RectTransform[])(object)new RectTransform[4];
-
 	private float viewHeight = 180f;
 
 	private float viewWidth = 320f;
-
-	private float barLeft = 174f;
-
-	private float trackWidth = 88f;
 
 	private string layoutKey;
 
@@ -227,17 +196,11 @@ internal sealed class ScannerPanel : IDisposable
 
 	private ScrollRect scroll;
 
-	private TextMeshProUGUI heading;
-
-	private TextMeshProUGUI orderLabel;
-
 	private TextMeshProUGUI emptyLabel;
 
 	private TextMeshProUGUI waterHeading;
 
 	private TextMeshProUGUI waterVolume;
-
-	private TextMeshProUGUI[] legend;
 
 	private CustomUITooltipTrigger scrollHint;
 
@@ -269,17 +232,7 @@ internal sealed class ScannerPanel : IDisposable
 
 	private static readonly ModConfig settingsConfig;
 
-	private static readonly ConfigEntry<bool> barsSetting;
-
 	private static readonly ConfigEntry<int> fontSetting;
-
-	private static readonly ConfigEntry<bool> persistPinsSetting;
-
-	private static readonly ConfigEntry<string> chemicalPinsSetting;
-
-	private static readonly ConfigEntry<string> waterPinsSetting;
-
-	private Toggle persistPinsToggle;
 
 	private bool pinsLoaded;
 
@@ -317,12 +270,6 @@ internal sealed class ScannerPanel : IDisposable
 
 	private Button fontPlus;
 
-	private static readonly ConfigEntry<bool> legendSetting;
-
-	private static readonly ConfigEntry<bool> spectrumSetting;
-
-	private static readonly ConfigEntry<bool> slimCasingSetting;
-
 	private const float SlimLining = 8f;
 
 	private const float SlimInset = 16f;
@@ -334,14 +281,6 @@ internal sealed class ScannerPanel : IDisposable
 	private RectTransform closeRect;
 
 	private RectTransform gearRect;
-
-	private RectState closeClassic;
-
-	private RectState gearClassic;
-
-	private Vector2 settingsClassicPosition;
-
-	private bool SlimCasing => slimCasingSetting.Value;
 
 	private SpectrumView spectrum;
 
@@ -355,38 +294,61 @@ internal sealed class ScannerPanel : IDisposable
 
 	private int groupCount;
 
-	private Toggle legendToggle;
-
-	private TextMeshProUGUI legendLabel;
-
-	private CanvasGroup legendSettingGroup;
-
-	private Toggle barsToggle;
-
-	private TextMeshProUGUI barsLabel;
-
 	private RectTransform settingsPanel;
 
 	private TextMeshProUGUI settingsTitle;
 
-	private bool descending = true;
+	private Toggle changesToggle;
+
+	private TextMeshProUGUI changesLabel;
+
+	private Toggle slowFadeToggle;
+
+	private TextMeshProUGUI slowFadeLabel;
+
+	private CanvasGroup slowFadeGroup;
+
+	private TextMeshProUGUI heightTitle;
 
 	private bool disposed;
 
-	private float RowHeight => (ShowSpectrum ? 22f : 30f) * (float)FontSize / 13f * (float)RowSpacing / 100f;
+	private static readonly ConfigEntry<bool> showChangesSetting;
+
+	private static readonly ConfigEntry<bool> slowFadeSetting;
+
+
+
+	private readonly ChangeTracker changes = new ChangeTracker();
+
+	private RecipeResult recipes = RecipeResult.Empty;
+
+	private Button memoryStore;
+
+	private Button memoryRecall;
+
+	private Button memoryClear;
+
+	private TextMeshProUGUI memoryRecallLabel;
+
+	private Image memoryRecallImage;
+
+	private CustomUITooltipTrigger memoryRecallTooltip;
+
+	private readonly List<RectTransform> memoryButtons = new List<RectTransform>();
+
+	private Action onMemoryChanged;
+
+	private bool ShowChanges => showChangesSetting.Value;
+
+	private bool Comparing => ScannerMemory.Compare && ScannerMemory.HasValue;
+
+	private float RowHeight => 22f * (float)FontSize / 13f * (float)RowSpacing / 100f;
 
 	private float HeaderHeight => Mathf.Round(14f * (float)FontSize / 13f);
 
-	private bool ShowSpectrum => spectrumSetting.Value;
-
-	/// <summary>Height of the "Composition" heading row with the sort button; the spectrum view drops it.</summary>
-	private float HeadingHeight => ShowSpectrum ? 0f : 24f;
-
-	/// <summary>Space saved by dropping the heading; the shell shrinks by this, the row area keeps its size.</summary>
-	private float HeadingSaved => 24f - HeadingHeight;
-
-	/// <summary>Per-row bars only in the classic view; the spectrum replaces them.</summary>
-	private bool RowBars => ShowBars && !ShowSpectrum;
+	/// <summary>The original layout had a 24 px "Composition" heading above the rows; the spectrum replaced it.
+	/// The shell is that much shorter, the row area keeps its size.</summary>
+	private const float HeadingSaved = 24f;
 
 	internal static Color KindColor(ComponentKind kind)
 	{
@@ -448,37 +410,13 @@ internal sealed class ScannerPanel : IDisposable
 
 	private float PercentWidth => 54f * (float)FontSize / 13f;
 
-	private ConfigEntry<string> SavedPins
-	{
-		get
-		{
-			if (!(chem != null))
-			{
-				return waterPinsSetting;
-			}
-			return chemicalPinsSetting;
-		}
-	}
+	private string PinList => (chem != null) ? PinStore.Chemical : PinStore.Water;
 
 	private int FontSize => fontSetting.Value;
 
 	private int ShellHeight => Mathf.Clamp(shellHeightSetting.Value, 620, 1000);
 
 	private int RowSpacing => Mathf.Clamp(spacingSetting.Value, 70, 150);
-
-	private bool ShowLegend
-	{
-		get
-		{
-			if (RowBars)
-			{
-				return legendSetting.Value;
-			}
-			return false;
-		}
-	}
-
-	private bool ShowBars => barsSetting.Value;
 
 	internal bool IsAlive
 	{
@@ -554,10 +492,7 @@ internal sealed class ScannerPanel : IDisposable
 
 	private void SavePins()
 	{
-		if (persistPinsSetting.Value)
-		{
-			SavedPins.Set(string.Join("|", pins.ConvertAll<string>(Uri.EscapeDataString)));
-		}
+		PinStore.Save(PinList, pins);
 	}
 
 	internal ScannerPanel(ChemScannerUIManager owner)
@@ -632,14 +567,6 @@ internal sealed class ScannerPanel : IDisposable
 		pixelPanelGraphic.RoundedRadius = 56f;
 		pixelPanelGraphic.color = (pixelPanelGraphic.BorderColor = ((Color32)(new Color32((byte)82, (byte)87, (byte)90, byte.MaxValue))));
 		pixelPanelGraphic.raycastTarget = false;
-		screenExtension = Own("ScreenBackgroundExtension", vanillaPanel);
-		screenExtension.SetSiblingIndex(2);
-		PixelPanelGraphic pixelPanelGraphic2 = screenExtension.gameObject.AddComponent<PixelPanelGraphic>();
-		pixelPanelGraphic2.color = ScreenColor;
-		pixelPanelGraphic2.BorderColor = ScreenColor;
-		pixelPanelGraphic2.RoundedRadius = 44f;
-		pixelPanelGraphic2.raycastTarget = false;
-		screenExtension.gameObject.SetActive(false);
 		slimCasing = Own("SlimCasing", vanillaPanel);
 		slimCasing.SetSiblingIndex(1);
 		if (water != null)
@@ -693,28 +620,6 @@ internal sealed class ScannerPanel : IDisposable
 		RectTransform val3 = Own("Composition", vanillaPanel);
 		compositionRoot = val3.gameObject;
 		Center(val3, 0f, -24f, 320f, 222f);
-		heading = Text(val3, "Heading", 12f, AccentTextColor, TextAlignmentOptions.MidlineLeft);
-		TopLeft(heading.rectTransform, 0f, 0f, 250f, 20f);
-		order = Child("Order", val3);
-		TopLeft(order, 227f, 0f, 93f, 20f);
-		Image targetGraphic = AddImage(order, TrackColor, raycast: true);
-		Button obj = order.gameObject.AddComponent<Button>();
-		obj.targetGraphic = (Graphic)(object)targetGraphic;
-		orderLabel = Text(order, "Label", 10f, AccentTextColor, TextAlignmentOptions.Center);
-		Stretch(orderLabel.rectTransform);
-		obj.onClick.AddListener((UnityAction)delegate
-		{
-			descending = !descending;
-			forceOrder = true;
-			if (latest != null)
-			{
-				Render(latest);
-			}
-			if (scroll != null)
-			{
-				scroll.verticalNormalizedPosition = 1f;
-			}
-		});
 		hover = val3.gameObject.AddComponent<ScannerHover>();
 		pinnedViewport = Child("PinnedViewport", val3);
 		TopLeft(pinnedViewport, 0f, -24f, 320f, 180f);
@@ -757,18 +662,188 @@ internal sealed class ScannerPanel : IDisposable
 		scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
 		emptyLabel = Text(viewport, "Empty", 13f, BodyTextColor, TextAlignmentOptions.Center);
 		Stretch(emptyLabel.rectTransform);
-		legend = (TextMeshProUGUI[])(object)new TextMeshProUGUI[4];
-		Color[] array = (Color[])(object)new Color[4] { WaterColor, IngredientColor, OtherColor, PollutantColor };
-		for (int num = 0; num < legend.Length; num++)
-		{
-			RectTransform val4 = Child("LegendMark" + num, val3);
-			legendMarks[num] = val4;
-			AddImage(val4, array[num], raycast: false);
-			legend[num] = Text(val3, "Legend" + num, 9f, BodyTextColor, TextAlignmentOptions.MidlineLeft);
-		}
 		spectrum = new SpectrumView(val3, Text, TogglePin);
 		BuildSettings();
+		BuildMemoryButtons();
+		compositionRoot.AddComponent<ScannerTicker>().Tick = FadeChanges;
+		onMemoryChanged = delegate
+		{
+			if (IsAlive && latest != null)
+			{
+				layoutKey = null;
+				Render(latest);
+			}
+		};
+		ScannerMemory.Changed += onMemoryChanged;
 		template.enabled = false;
+	}
+
+	/// <summary>MS / MR / MC next to the settings gear, like the memory keys of a pocket calculator.</summary>
+	private void BuildMemoryButtons()
+	{
+		memoryStore = CreateSmallButton("MemoryStore", "MS", L10n.T("mem_store_tt"), out _, out _, out _);
+		memoryRecall = CreateSmallButton("MemoryRecall", "MR", string.Empty, out memoryRecallLabel, out memoryRecallImage, out memoryRecallTooltip);
+		memoryClear = CreateSmallButton("MemoryClear", "MC", L10n.T("mem_clear_tt"), out _, out _, out _);
+		memoryStore.onClick.AddListener((UnityAction)delegate
+		{
+			if (latest != null)
+			{
+				GameItem item = (chem != null) ? chem.currentScannedItem : water?.currentWaterContainer;
+				ScannerMemory.Store(latest, L10n.ItemHeading(item));
+			}
+		});
+		memoryRecall.onClick.AddListener((UnityAction)ScannerMemory.ToggleCompare);
+		memoryClear.onClick.AddListener((UnityAction)ScannerMemory.Clear);
+		// Right to left: MC sits next to the gear, MS is the outermost key.
+		memoryButtons.Add((RectTransform)memoryClear.transform);
+		memoryButtons.Add((RectTransform)memoryRecall.transform);
+		memoryButtons.Add((RectTransform)memoryStore.transform);
+		for (int i = 0; i < memoryButtons.Count; i++)
+		{
+			RectTransform rect = memoryButtons[i];
+			rect.anchorMin = rect.anchorMax = new Vector2(1f, 1f);
+			rect.pivot = new Vector2(1f, 1f);
+			rect.sizeDelta = new Vector2(32f, 32f);
+			rect.anchoredPosition = gearRect.anchoredPosition + new Vector2(-38f * (i + 1), 0f);
+		}
+		RefreshMemoryButtons();
+	}
+
+	private Button CreateSmallButton(string name, string label, string tooltip, out TextMeshProUGUI text, out Image image, out CustomUITooltipTrigger trigger)
+	{
+		RectTransform rect = Own(name, vanillaPanel);
+		image = AddImage(rect, Color.white, raycast: true);
+		image.sprite = MachineryStyle.ButtonNormal;
+		image.type = Image.Type.Sliced;
+		image.pixelsPerUnitMultiplier = 0.5f;
+		Button button = rect.gameObject.AddComponent<Button>();
+		button.targetGraphic = image;
+		button.transition = Selectable.Transition.SpriteSwap;
+		SpriteState spriteState = default(SpriteState);
+		spriteState.highlightedSprite = MachineryStyle.ButtonHover;
+		spriteState.pressedSprite = MachineryStyle.ButtonPressed;
+		button.spriteState = spriteState;
+		text = Text(rect, "Label", 12f, MachineryStyle.BUTTON_TEXT, TextAlignmentOptions.Center);
+		text.text = label;
+		text.overflowMode = TextOverflowModes.Overflow;
+		Stretch(text.rectTransform);
+		trigger = rect.gameObject.AddComponent<CustomUITooltipTrigger>();
+		trigger.tooltipText = tooltip;
+		return button;
+	}
+
+	private void RefreshMemoryButtons()
+	{
+		if (memoryRecall == null)
+		{
+			return;
+		}
+		bool has = ScannerMemory.HasValue;
+		memoryRecall.interactable = has;
+		memoryClear.interactable = has;
+		memoryRecallLabel.color = Comparing ? new Color32(70, 140, 60, byte.MaxValue) : (has ? MachineryStyle.BUTTON_TEXT : new Color(MachineryStyle.BUTTON_TEXT.r, MachineryStyle.BUTTON_TEXT.g, MachineryStyle.BUTTON_TEXT.b, 0.4f));
+		memoryRecallImage.color = Comparing ? new Color(0.85f, 1f, 0.8f) : Color.white;
+		memoryRecallTooltip.tooltipText = has ? L10n.T(Comparing ? "mem_recall_on_tt" : "mem_recall_off_tt", ScannerMemory.Label, L10n.FormatVolume(ScannerMemory.TotalUl)) : L10n.T("mem_empty_tt");
+	}
+
+	/// <summary>Per frame: fade the live change labels; compare labels stay.</summary>
+	private void FadeChanges()
+	{
+		if (!IsAlive)
+		{
+			return;
+		}
+		foreach (RowView row in rows)
+		{
+			if (!row.DeltaLive || row.Delta == null || !row.Root.gameObject.activeSelf)
+			{
+				continue;
+			}
+			changes.TryGet(row.Identifier, out _, out float alpha);
+			Color color = row.DeltaColor;
+			color.a *= alpha;
+			row.Delta.color = color;
+		}
+	}
+
+	private static string Signed(double ul)
+	{
+		long rounded = (long)Math.Round(Math.Abs(ul));
+		return ((ul < 0.0) ? "−" : "+") + L10n.FormatVolume(rounded);
+	}
+
+	private ComponentRow ZeroRow(string id, long totalUl)
+	{
+		if (remembered.TryGetValue(id, out var known))
+		{
+			return new ComponentRow(id, known.Name, 0, known.RegistryIndex, totalUl);
+		}
+		List<Liquid> liquids = Liquid.Liquids;
+		if (liquids != null)
+		{
+			for (int i = 0; i < liquids.Count; i++)
+			{
+				if (liquids[i] != null && liquids[i].identifier == id)
+				{
+					return new ComponentRow(id, L10n.LiquidName(liquids[i]), 0, i, totalUl);
+				}
+			}
+		}
+		return new ComponentRow(id, id, 0, int.MaxValue, totalUl);
+	}
+
+	/// <summary>Sets the row's delta label: memory comparison when MR is on, else the live change of the last scan.</summary>
+	private void UpdateDelta(RowView row, ComponentRow data)
+	{
+		row.DeltaLive = false;
+		string text = string.Empty;
+		double value = 0.0;
+		if (Comparing)
+		{
+			value = data.AmountUl - ScannerMemory.Amount(data.Identifier);
+			if (Math.Round(value) != 0.0)
+			{
+				text = L10n.T("mem_delta", Signed(value));
+			}
+		}
+		else if (ShowChanges && changes.TryGet(data.Identifier, out var change, out _))
+		{
+			value = change.RatePerSecond;
+			if (Math.Round(value) != 0.0)
+			{
+				text = L10n.T("change_rate", Signed(value));
+				row.DeltaLive = true;
+			}
+		}
+		row.Delta.gameObject.SetActive(text.Length > 0);
+		row.Delta.text = text;
+		row.Delta.fontSize = Mathf.Max(9, FontSize - 2);
+		row.DeltaColor = (value >= 0.0) ? (Color)new Color32(111, 191, 90, byte.MaxValue) : (Color)new Color32(224, 137, 106, byte.MaxValue);
+		row.Delta.color = row.DeltaColor;
+		if (row.DeltaLive)
+		{
+			FadeChanges();
+		}
+	}
+
+	private string DeltaTooltip(ComponentRow row)
+	{
+		string text = string.Empty;
+		if (changes.TryGet(row.Identifier, out var change, out _) && Math.Round(change.RatePerSecond) != 0.0)
+		{
+			text += "\n" + L10n.T("change_tt", Signed(change.RatePerSecond));
+		}
+		if (ScannerMemory.HasValue)
+		{
+			long stored = ScannerMemory.Amount(row.Identifier);
+			text += "\n" + L10n.T("mem_row_tt", L10n.FormatVolume(stored), Signed(row.AmountUl - stored));
+		}
+		return text;
+	}
+
+	private string MemoryTotalSuffix(CompositionSnapshot snapshot)
+	{
+		return Comparing ? ("  ·  " + L10n.T("mem_delta", Signed(snapshot.TotalUl - ScannerMemory.TotalUl))) : string.Empty;
 	}
 
 	internal void Render(CompositionSnapshot snapshot)
@@ -778,31 +853,12 @@ internal sealed class ScannerPanel : IDisposable
 			return;
 		}
 		latest = snapshot;
-		if (ShowSpectrum)
-		{
-			// No sort button in the spectrum view: grouped by category, largest first.
-			descending = true;
-		}
 		if (!pinsLoaded)
 		{
 			pinsLoaded = true;
-			if (persistPinsSetting.Value)
-			{
-				string[] array = SavedPins.Value.Split('|');
-				foreach (string text in array)
-				{
-					if (!string.IsNullOrEmpty(text))
-					{
-						string item = Uri.UnescapeDataString(text);
-						if (!pins.Contains(item))
-						{
-							pins.Add(item);
-						}
-					}
-				}
-			}
+			pins.Clear();
+			pins.AddRange(PinStore.Load(PinList));
 		}
-		persistPinsToggle.SetIsOnWithoutNotify(persistPinsSetting.Value);
 		GameItem val = ((chem != null) ? chem.currentScannedItem : ((water != null) ? water.currentWaterContainer : null));
 		if (previousItem != val)
 		{
@@ -814,9 +870,30 @@ internal sealed class ScannerPanel : IDisposable
 		{
 			remembered[row.Identifier] = row;
 		}
+		changes.Sample(val, snapshot, slowFadeSetting.Value);
 		List<ComponentRow> list = new List<ComponentRow>(snapshot.Rows);
 		tank = TankForecast.For(val);
 		currentRows = snapshot.Rows;
+		recipes = ScannerRecipes.Run(snapshot.Rows, ReadTemperature(val));
+		RefreshMemoryButtons();
+		// Rows that are gone but still explain something: a fading change ("−0.10 mL/s" of the last
+		// drop of powder) or a stored memory amount the comparison shows as missing.
+		List<string> extraIds = new List<string>();
+		if (Comparing && ScannerMemory.Amounts != null)
+		{
+			extraIds.AddRange(ScannerMemory.Amounts.Keys);
+		}
+		else if (ShowChanges)
+		{
+			extraIds.AddRange(changes.ActiveIds);
+		}
+		foreach (string extraId in extraIds)
+		{
+			if (!list.Exists((ComponentRow r) => r.Identifier == extraId))
+			{
+				list.Add(ZeroRow(extraId, snapshot.TotalUl));
+			}
+		}
 		if (tank != null && tank.FishCount > 0 && !list.Exists((ComponentRow r) => r.Identifier == "water"))
 		{
 			// Tank mode: always show the water row so the needed amount is visible even when it is empty.
@@ -833,33 +910,7 @@ internal sealed class ScannerPanel : IDisposable
 			{
 				continue;
 			}
-			if (remembered.TryGetValue(id, out var value))
-			{
-				list.Add(new ComponentRow(id, value.Name, 0, value.RegistryIndex, snapshot.TotalUl));
-			}
-			else
-			{
-				if (!persistPinsSetting.Value)
-				{
-					continue;
-				}
-				string name = id;
-				int registryIndex = int.MaxValue;
-				List<Liquid> liquids = Liquid.Liquids;
-				if (liquids != null)
-				{
-					for (int num = 0; num < liquids.Count; num++)
-					{
-						if (liquids[num] != null && liquids[num].identifier == id)
-						{
-							name = L10n.LiquidName(liquids[num]);
-							registryIndex = num;
-							break;
-						}
-					}
-				}
-				list.Add(new ComponentRow(id, name, 0, registryIndex, snapshot.TotalUl));
-			}
+			list.Add(ZeroRow(id, snapshot.TotalUl));
 		}
 		list.Sort(delegate(ComponentRow a, ComponentRow b)
 		{
@@ -877,13 +928,10 @@ internal sealed class ScannerPanel : IDisposable
 				}
 				return 1;
 			}
-			if (ShowSpectrum)
+			int kindOrder = KindRank(a.Kind).CompareTo(KindRank(b.Kind));
+			if (kindOrder != 0)
 			{
-				int kindOrder = KindRank(a.Kind).CompareTo(KindRank(b.Kind));
-				if (kindOrder != 0)
-				{
-					return kindOrder;
-				}
+				return kindOrder;
 			}
 			if (hover.IsHovered && !forceOrder)
 			{
@@ -903,7 +951,7 @@ internal sealed class ScannerPanel : IDisposable
 				}
 			}
 			int num12 = b.AmountUl.CompareTo(a.AmountUl);
-			return (!descending || num12 == 0) ? a.RegistryIndex.CompareTo(b.RegistryIndex) : num12;
+			return (num12 == 0) ? a.RegistryIndex.CompareTo(b.RegistryIndex) : num12;
 		});
 		pinnedCount = list.FindAll((ComponentRow r) => pins.Contains(r.Identifier)).Count;
 		displayOrder.Clear();
@@ -915,11 +963,13 @@ internal sealed class ScannerPanel : IDisposable
 		template.enabled = false;
 		SyncFonts();
 		settingsTitle.text = L10n.T("settings_title");
-		barsLabel.text = L10n.T("show_bars");
-		legendLabel.text = L10n.T("show_legend");
-		legendToggle.SetIsOnWithoutNotify(legendSetting.Value);
-		legendToggle.interactable = ShowBars;
-		legendSettingGroup.alpha = (ShowBars ? 1f : 0.45f);
+		heightTitle.text = L10n.T("shell_height");
+		changesLabel.text = L10n.T("show_changes");
+		changesToggle.SetIsOnWithoutNotify(ShowChanges);
+		slowFadeLabel.text = L10n.T("slow_change_fade");
+		slowFadeToggle.SetIsOnWithoutNotify(slowFadeSetting.Value);
+		slowFadeToggle.interactable = ShowChanges;
+		slowFadeGroup.alpha = ShowChanges ? 1f : 0.45f;
 		heightModeLabel.text = (fixedHeightSetting.Value ? L10n.T("mode_fixed") : L10n.T("mode_auto"));
 		heightControlsGroup.alpha = (fixedHeightSetting.Value ? 1f : 0.4f);
 		heightControlsGroup.interactable = fixedHeightSetting.Value;
@@ -946,42 +996,11 @@ internal sealed class ScannerPanel : IDisposable
 		{
 			pinnedScroll.scrollSensitivity = RowHeight;
 		}
-		barsToggle.SetIsOnWithoutNotify(ShowBars);
-		heading.text = L10n.T("composition_title");
-		heading.gameObject.SetActive(!ShowSpectrum);
-		order.gameObject.SetActive(!ShowSpectrum);
-		orderLabel.text = L10n.T(descending ? "order_desc" : "order_original");
 		emptyLabel.text = L10n.T("empty");
 		emptyLabel.gameObject.SetActive(list.Count == 0);
-		((TMP_Text)legend[0]).text = L10n.T("legend_water");
-		((TMP_Text)legend[1]).text = L10n.T("legend_ingredient");
-		((TMP_Text)legend[2]).text = L10n.T("legend_other");
-		((TMP_Text)legend[3]).text = L10n.T("legend_pollutant");
-		int num2 = 0;
-		foreach (ComponentRow item3 in list)
-		{
-			num2 |= 1 << (int)item3.Kind;
-		}
-		float num3 = 0f;
-		foreach (ComponentRow item4 in list)
-		{
-			float num4 = Mathf.Ceil(emptyLabel.GetPreferredValues(item4.Name).x) + 1f;
-			float num5 = Mathf.Ceil(emptyLabel.GetPreferredValues(L10n.T("inline_volume", item4.VolumeText) + RowSuffix(item4)).x) + 2f;
-			num3 = Mathf.Max(num3, num4 + num5);
-		}
-		barLeft = Mathf.Min(174f + (float)(FontSize - 13) * 5f, num3 + 4f + 18f);
-		if (ShowSpectrum)
-		{
-			spectrum.SetVisible(true);
-			spectrum.SetTop(HeadingHeight);
-			spectrum.Render(snapshot, ReadTemperature(val), pins);
-			spectrumHeight = spectrum.Height;
-		}
-		else
-		{
-			spectrum.SetVisible(false);
-			spectrumHeight = 0f;
-		}
+		spectrum.SetTop(0f);
+		spectrum.Render(snapshot, ReadTemperature(val), pins, recipes, Comparing ? ScannerMemory.Percentages() : null);
+		spectrumHeight = spectrum.Height;
 		float[] rowY = new float[list.Count];
 		List<(ComponentKind Kind, float Y)> headers = new List<(ComponentKind, float)>();
 		float listY = 0f;
@@ -993,7 +1012,7 @@ internal sealed class ScannerPanel : IDisposable
 			{
 				listY += 6f;
 			}
-			if (ShowSpectrum && !pinnedRow && list[r].Kind != lastKind)
+			if (!pinnedRow && list[r].Kind != lastKind)
 			{
 				headers.Add((list[r].Kind, listY));
 				listY += HeaderHeight;
@@ -1004,7 +1023,7 @@ internal sealed class ScannerPanel : IDisposable
 		}
 		listHeight = listY;
 		groupCount = headers.Count;
-		Layout(list.Count, num2);
+		Layout(list.Count);
 		while (groupHeaders.Count < headers.Count)
 		{
 			groupHeaders.Add(Text(content, "GroupHeader" + groupHeaders.Count, 10f, BodyTextColor, TextAlignmentOptions.MidlineLeft));
@@ -1028,7 +1047,7 @@ internal sealed class ScannerPanel : IDisposable
 		waterQualityText.Refresh(val, chem == null || val == null || !val.IsTag("CHEM_ITEM_TAG"), FontSize);
 		if (chem != null)
 		{
-			chem.totalVolumeTMP.text = L10n.T("total_volume", snapshot.TotalVolumeText);
+			chem.totalVolumeTMP.text = L10n.T("total_volume", snapshot.TotalVolumeText) + MemoryTotalSuffix(snapshot);
 		}
 		if (chem != null && chem.productNameTMP != null)
 		{
@@ -1037,7 +1056,7 @@ internal sealed class ScannerPanel : IDisposable
 		if (waterHeading != null)
 		{
 			waterHeading.text = L10n.ItemHeading(val);
-			waterVolume.text = L10n.T("total_volume", snapshot.TotalVolumeText);
+			waterVolume.text = L10n.T("total_volume", snapshot.TotalVolumeText) + MemoryTotalSuffix(snapshot);
 		}
 		while (rows.Count < list.Count)
 		{
@@ -1067,44 +1086,23 @@ internal sealed class ScannerPanel : IDisposable
 				rowView.Pin.Pinned = flag;
 				rowView.Pin.SetVerticesDirty();
 				rowView.PinTooltip.tooltipText = L10n.T(flag ? "unpin" : "pin");
-				rowView.Fill.transform.parent.gameObject.SetActive(RowBars || ShowSpectrum);
-				TextMeshProUGUI name2 = rowView.Name;
-				float fontSize = (rowView.Volume.fontSize = FontSize);
-				name2.fontSize = fontSize;
+				rowView.Name.fontSize = FontSize;
 				rowView.Percent.fontSize = FontSize + 1;
 				TopLeft(rowView.Pin.rectTransform, 0f, 0f, 18f, RowHeight);
-				RectTransform track = (RectTransform)rowView.Fill.transform.parent;
-				if (ShowSpectrum)
-				{
-					// Category square instead of a bar: the spectrum already shows the amounts.
-					TopLeft(track, viewWidth - PercentWidth - 8f, Mathf.Round((0f - (RowHeight - 6f)) * 0.5f), 6f, 6f);
-					((Graphic)track.GetComponent<Image>()).color = KindColor(componentRow.Kind);
-				}
-				else
-				{
-					TopLeft(track, barLeft, (0f - (RowHeight - 8f)) * 0.5f, trackWidth, 8f);
-					((Graphic)track.GetComponent<Image>()).color = TrackColor;
-				}
+				// Category square; the spectrum above already shows the amounts.
+				TopLeft(rowView.Square.rectTransform, viewWidth - PercentWidth - 8f, Mathf.Round((0f - (RowHeight - 6f)) * 0.5f), 6f, 6f);
+				rowView.Square.color = KindColor(componentRow.Kind);
 				TopLeft(rowView.Percent.rectTransform, viewWidth - PercentWidth, 0f, PercentWidth, RowHeight);
 				rowView.Name.text = componentRow.Name;
-				if (ShowSpectrum)
-				{
-					// Volume moves to the right (small, dimmed) so the name gets the row; long names shrink before they are cut.
-					rowView.Volume.text = componentRow.VolumeText + RowSuffix(componentRow);
-					rowView.Volume.fontSize = Mathf.Max(9, FontSize - 2);
-					rowView.Volume.color = Color.Lerp(BodyTextColor, ScreenColor, 0.35f);
-					rowView.Volume.alignment = TextAlignmentOptions.MidlineRight;
-					rowView.Name.enableAutoSizing = true;
-					rowView.Name.fontSizeMax = FontSize;
-					rowView.Name.fontSizeMin = Mathf.Max(9, FontSize - 4);
-				}
-				else
-				{
-					rowView.Volume.text = L10n.T("inline_volume", componentRow.VolumeText) + RowSuffix(componentRow);
-					rowView.Volume.color = BodyTextColor;
-					rowView.Volume.alignment = TextAlignmentOptions.MidlineLeft;
-					rowView.Name.enableAutoSizing = false;
-				}
+				// Volume on the right (small, dimmed) so the name gets the row; long names shrink before they are cut.
+				rowView.Volume.text = componentRow.VolumeText + RowSuffix(componentRow);
+				rowView.Volume.fontSize = Mathf.Max(9, FontSize - 2);
+				rowView.Volume.color = Color.Lerp(BodyTextColor, ScreenColor, 0.35f);
+				rowView.Volume.alignment = TextAlignmentOptions.MidlineRight;
+				rowView.Name.enableAutoSizing = true;
+				rowView.Name.fontSizeMax = FontSize;
+				rowView.Name.fontSizeMin = Mathf.Max(9, FontSize - 4);
+				UpdateDelta(rowView, componentRow);
 				rowView.Drop.gameObject.SetActive(componentRow.Evaporative);
 				if (componentRow.Evaporative)
 				{
@@ -1112,9 +1110,7 @@ internal sealed class ScannerPanel : IDisposable
 				}
 				LayoutRowLabel(rowView);
 				rowView.Percent.text = componentRow.PercentText;
-				rowView.Fill.color = KindColor(componentRow.Kind);
-				rowView.Fill.rectTransform.anchorMax = new Vector2(ShowSpectrum ? 1f : Mathf.Clamp01((float)componentRow.Fraction), 1f);
-				rowView.Tooltip.tooltipText = L10n.T("component_tooltip", componentRow.Name, componentRow.VolumeText, componentRow.PercentText) + "\n" + L10n.T("amount_exact", componentRow.AmountUl) + (componentRow.Evaporative ? ("\n" + L10n.T("evap_row_hint")) : string.Empty) + TankTooltip(componentRow) + ExtractionTooltip(componentRow);
+				rowView.Tooltip.tooltipText = L10n.T("component_tooltip", componentRow.Name, componentRow.VolumeText, componentRow.PercentText) + "\n" + L10n.T("amount_exact", componentRow.AmountUl) + (componentRow.Evaporative ? ("\n" + L10n.T("evap_row_hint")) : string.Empty) + DeltaTooltip(componentRow) + TankTooltip(componentRow) + ExtractionTooltip(componentRow) + recipes.Tooltip(componentRow.Identifier);
 				rowView.VolumeTooltip.tooltipText = rowView.Tooltip.tooltipText;
 				rowView.PercentTooltip.tooltipText = rowView.Tooltip.tooltipText;
 			}
@@ -1133,337 +1129,204 @@ internal sealed class ScannerPanel : IDisposable
 		}
 	}
 
+	private const float SettingsWidth = 220f;
+
+	private const float SettingsHeight = 432f;
+
+	/// <summary>
+	/// Gear button and the settings panel docked next to the casing:
+	/// font size, row spacing, shell height (auto / fixed), live changes (on / slow fade).
+	/// </summary>
 	private void BuildSettings()
 	{
-		Transform obj = vanillaPanel.Find("CloseButton");
-		RectTransform val = (obj as RectTransform);
-		if (val != null)
+		RectTransform close = vanillaPanel.Find("CloseButton") as RectTransform;
+		if (close != null)
 		{
-			Remember(val);
-			val.anchoredPosition += new Vector2(-8f, -6f);
+			Remember(close);
 		}
-		closeRect = val;
-		if (val != null)
-		{
-			closeClassic = new RectState(val);
-		}
-		RectTransform val2 = Own("SettingsButton", vanillaPanel);
-		gearRect = val2;
-		Vector2 val3 = default(Vector2);
-		val3 = new Vector2(1f, 1f);
-		val2.anchorMax = val3;
-		val2.anchorMin = val3;
-		val2.pivot = new Vector2(1f, 1f);
-		val2.sizeDelta = new Vector2(32f, 32f);
-		val2.anchoredPosition = (Vector2)((val != null) ? (val.anchoredPosition + new Vector2(-40f, 0f)) : new Vector2(-78f, -26f));
-		Image val4 = AddImage(val2, Color.white, raycast: true);
-		val4.sprite = MachineryStyle.ButtonNormal;
-		val4.type = Image.Type.Sliced;
-		val4.pixelsPerUnitMultiplier = 0.5f;
-		Button obj2 = val2.gameObject.AddComponent<Button>();
-		obj2.targetGraphic = (Graphic)(object)val4;
-		obj2.transition = Selectable.Transition.SpriteSwap;
+		closeRect = close;
+		gearRect = Own("SettingsButton", vanillaPanel);
+		gearRect.anchorMin = gearRect.anchorMax = new Vector2(1f, 1f);
+		gearRect.pivot = new Vector2(1f, 1f);
+		gearRect.sizeDelta = new Vector2(32f, 32f);
+		gearRect.anchoredPosition = (close != null) ? (close.anchoredPosition + new Vector2(-40f, 0f)) : new Vector2(-78f, -26f);
+		Image gearImage = AddImage(gearRect, Color.white, raycast: true);
+		gearImage.sprite = MachineryStyle.ButtonNormal;
+		gearImage.type = Image.Type.Sliced;
+		gearImage.pixelsPerUnitMultiplier = 0.5f;
+		Button gearButton = gearRect.gameObject.AddComponent<Button>();
+		gearButton.targetGraphic = gearImage;
+		gearButton.transition = Selectable.Transition.SpriteSwap;
 		SpriteState spriteState = default(SpriteState);
 		spriteState.highlightedSprite = MachineryStyle.ButtonHover;
 		spriteState.pressedSprite = MachineryStyle.ButtonPressed;
-		obj2.spriteState = spriteState;
-		RectTransform obj3 = Child("Gear", val2);
-		Center(obj3, 0f, 0f, 21f, 21f);
-		ScannerGearGraphic scannerGearGraphic = obj3.gameObject.AddComponent<ScannerGearGraphic>();
-		scannerGearGraphic.color = ((Color32)(new Color32((byte)100, (byte)52, (byte)59, byte.MaxValue)));
-		scannerGearGraphic.raycastTarget = false;
-		val2.gameObject.AddComponent<CustomUITooltipTrigger>().tooltipText = L10n.T("settings_title");
+		gearButton.spriteState = spriteState;
+		RectTransform gear = Child("Gear", gearRect);
+		Center(gear, 0f, 0f, 21f, 21f);
+		ScannerGearGraphic gearGraphic = gear.gameObject.AddComponent<ScannerGearGraphic>();
+		gearGraphic.color = new Color32(100, 52, 59, byte.MaxValue);
+		gearGraphic.raycastTarget = false;
+		gearRect.gameObject.AddComponent<CustomUITooltipTrigger>().tooltipText = L10n.T("settings_title");
+
 		settingsPanel = Own("SettingsPanel", vanillaPanel);
-		RectTransform obj4 = settingsPanel;
-		RectTransform obj5 = settingsPanel;
-		val3 = new Vector2(1f, 1f);
-		obj5.anchorMax = val3;
-		obj4.anchorMin = val3;
+		settingsPanel.anchorMin = settingsPanel.anchorMax = new Vector2(1f, 1f);
 		settingsPanel.pivot = new Vector2(0f, 1f);
-		Rect rect;
-		float width;
-		if (!(chem != null))
-		{
-			rect = waterArt.rect;
-			width = rect.width;
-		}
-		else
-		{
-			rect = chemicalArt.rect;
-			width = rect.width;
-		}
-		rect = vanillaPanel.rect;
-		float num = (width - rect.width) * 0.5f + 16f;
-		settingsPanel.anchoredPosition = new Vector2(num, (chem != null) ? (-110f) : (-220f));
-		settingsPanel.sizeDelta = new Vector2(220f, 510f);
-		settingsClassicPosition = settingsPanel.anchoredPosition;
-		gearClassic = new RectState(val2);
-		RectTransform val5 = Child("NativeCasing", settingsPanel);
-		Center(val5, 110f, -255f, 252f, 542f);
-		val5.anchoredPosition = Vector2.zero;
+		settingsPanel.sizeDelta = new Vector2(SettingsWidth, SettingsHeight);
+		RectTransform casing = Child("NativeCasing", settingsPanel);
+		Center(casing, 0f, 0f, SettingsWidth + 32f, SettingsHeight + 32f);
+		casing.anchorMin = casing.anchorMax = new Vector2(0.5f, 0.5f);
 		if (water != null)
 		{
-			PixelPanelGraphic pixelPanelGraphic = val5.gameObject.AddComponent<PixelPanelGraphic>();
-			pixelPanelGraphic.RoundedRadius = 54f;
-			pixelPanelGraphic.color = ((Color32)(new Color32((byte)103, (byte)167, (byte)165, byte.MaxValue)));
-			pixelPanelGraphic.BorderColor = ((Color32)(new Color32((byte)57, (byte)119, (byte)117, byte.MaxValue)));
-			pixelPanelGraphic.raycastTarget = true;
+			PixelPanelGraphic waterCasing = casing.gameObject.AddComponent<PixelPanelGraphic>();
+			waterCasing.RoundedRadius = 54f;
+			waterCasing.color = new Color32(103, 167, 165, byte.MaxValue);
+			waterCasing.BorderColor = new Color32(57, 119, 117, byte.MaxValue);
+			waterCasing.raycastTarget = true;
 		}
 		else
 		{
-			SettingsCasingGraphic settingsCasingGraphic = val5.gameObject.AddComponent<SettingsCasingGraphic>();
-			settingsCasingGraphic.Source = originalChemicalImage.sprite;
-			settingsCasingGraphic.color = Color.white;
-			settingsCasingGraphic.raycastTarget = true;
+			SettingsCasingGraphic chemCasing = casing.gameObject.AddComponent<SettingsCasingGraphic>();
+			chemCasing.Source = originalChemicalImage.sprite;
+			chemCasing.color = Color.white;
+			chemCasing.raycastTarget = true;
 		}
-		RectTransform obj6 = Child("SettingsScreen", settingsPanel);
-		Stretch(obj6);
-		PixelPanelGraphic pixelPanelGraphic2 = obj6.gameObject.AddComponent<PixelPanelGraphic>();
-		pixelPanelGraphic2.RoundedRadius = 38f;
-		pixelPanelGraphic2.color = ScreenColor;
-		pixelPanelGraphic2.BorderColor = ScreenColor;
-		pixelPanelGraphic2.raycastTarget = true;
+		RectTransform settingsScreen = Child("SettingsScreen", settingsPanel);
+		Stretch(settingsScreen);
+		PixelPanelGraphic screenGraphic = settingsScreen.gameObject.AddComponent<PixelPanelGraphic>();
+		screenGraphic.RoundedRadius = 38f;
+		screenGraphic.color = ScreenColor;
+		screenGraphic.BorderColor = ScreenColor;
+		screenGraphic.raycastTarget = true;
 		settingsTitle = Text(settingsPanel, "Title", 16f, ThemeColor, TextAlignmentOptions.MidlineLeft);
 		TopLeft(settingsTitle.rectTransform, 18f, -12f, 150f, 30f);
-		RectTransform obj7 = Child("Close", settingsPanel);
-		TopLeft(obj7, 177f, -12f, 28f, 28f);
-		Image val6 = AddImage(obj7, Color.white, raycast: true);
-		Image val7 = ((val != null) ? val.GetComponent<Image>() : null);
-		Button val8 = ((val != null) ? val.GetComponent<Button>() : null);
-		val6.sprite = ((val7 != null) ? val7.sprite : RenderHandler.LoadFromAtlas("Window/elements_outer", "border_top_button_x"));
-		val6.preserveAspect = true;
-		Button val9 = obj7.gameObject.AddComponent<Button>();
-		val9.targetGraphic = (Graphic)(object)val6;
-		if (val8 != null)
+		RectTransform closeSettings = Child("Close", settingsPanel);
+		TopLeft(closeSettings, 177f, -12f, 28f, 28f);
+		Image closeImage = AddImage(closeSettings, Color.white, raycast: true);
+		Image vanillaCloseImage = (close != null) ? close.GetComponent<Image>() : null;
+		Button vanillaClose = (close != null) ? close.GetComponent<Button>() : null;
+		closeImage.sprite = (vanillaCloseImage != null) ? vanillaCloseImage.sprite : RenderHandler.LoadFromAtlas("Window/elements_outer", "border_top_button_x");
+		closeImage.preserveAspect = true;
+		Button closeButton = closeSettings.gameObject.AddComponent<Button>();
+		closeButton.targetGraphic = closeImage;
+		if (vanillaClose != null)
 		{
-			val9.transition = val8.transition;
-			val9.spriteState = val8.spriteState;
-			val9.colors = val8.colors;
+			closeButton.transition = vanillaClose.transition;
+			closeButton.spriteState = vanillaClose.spriteState;
+			closeButton.colors = vanillaClose.colors;
 		}
-		RectTransform rect2 = Child("Divider", settingsPanel);
-		TopLeft(rect2, 16f, -50f, 188f, 1f);
-		AddImage(rect2, ThemeColor, raycast: false);
-		val9.onClick.AddListener((UnityAction)delegate
+		RectTransform divider = Child("Divider", settingsPanel);
+		TopLeft(divider, 16f, -50f, 188f, 1f);
+		AddImage(divider, ThemeColor, raycast: false);
+		closeButton.onClick.AddListener((UnityAction)delegate
 		{
 			settingsPanel.gameObject.SetActive(false);
 		});
-		obj2.onClick.AddListener((UnityAction)delegate
+		gearButton.onClick.AddListener((UnityAction)delegate
 		{
 			settingsPanel.gameObject.SetActive(!settingsPanel.gameObject.activeSelf);
 			settingsPanel.SetAsLastSibling();
 		});
-		RectTransform val10 = Child("ShowBars", settingsPanel);
-		TopLeft(val10, 16f, -64f, 188f, 32f);
-		AddImage(val10, Color.clear, raycast: true);
-		barsToggle = val10.gameObject.AddComponent<Toggle>();
-		RectTransform val11 = Child("Box", val10);
-		TopLeft(val11, 0f, -6f, 20f, 20f);
-		Image val12 = AddImage(val11, Color.white, raycast: false);
-		val12.sprite = MachineryStyle.RadioOff;
-		val12.type = Image.Type.Simple;
-		val12.preserveAspect = true;
-		RectTransform rect3 = Child("Check", val11);
-		Stretch(rect3);
-		Image val13 = AddImage(rect3, Color.white, raycast: false);
-		val13.sprite = MachineryStyle.RadioOn;
-		val13.preserveAspect = true;
-		barsToggle.targetGraphic = (Graphic)(object)val12;
-		barsToggle.graphic = (Graphic)(object)val13;
-		barsToggle.transition = Selectable.Transition.SpriteSwap;
-		Toggle obj8 = barsToggle;
-		spriteState = default(SpriteState);
-		spriteState.highlightedSprite = MachineryStyle.RadioOffHover;
-		spriteState.pressedSprite = MachineryStyle.RadioPressed;
-		obj8.spriteState = spriteState;
-		barsLabel = Text(val10, "Label", 13f, BodyTextColor, TextAlignmentOptions.MidlineLeft);
-		TopLeft(barsLabel.rectTransform, 28f, 0f, 160f, 32f);
-		barsToggle.SetIsOnWithoutNotify(ShowBars);
-		((UnityEvent<bool>)(object)barsToggle.onValueChanged).AddListener((UnityAction<bool>)delegate(bool value)
-		{
-			barsSetting.Set(value);
-			layoutKey = null;
-			if (latest != null)
-			{
-				Render(latest);
-			}
-		});
-		RectTransform val14 = Child("ShowLegend", settingsPanel);
-		TopLeft(val14, 16f, -102f, 188f, 32f);
-		AddImage(val14, Color.clear, raycast: true);
-		legendToggle = val14.gameObject.AddComponent<Toggle>();
-		RectTransform val15 = Child("Box", val14);
-		TopLeft(val15, 0f, -6f, 20f, 20f);
-		Image val16 = AddImage(val15, Color.white, raycast: false);
-		val16.sprite = MachineryStyle.RadioOff;
-		val16.type = Image.Type.Simple;
-		val16.preserveAspect = true;
-		RectTransform rect4 = Child("Check", val15);
-		Stretch(rect4);
-		Image val17 = AddImage(rect4, Color.white, raycast: false);
-		val17.sprite = MachineryStyle.RadioOn;
-		val17.preserveAspect = true;
-		legendToggle.targetGraphic = (Graphic)(object)val16;
-		legendToggle.graphic = (Graphic)(object)val17;
-		legendToggle.transition = Selectable.Transition.SpriteSwap;
-		Toggle obj9 = legendToggle;
-		spriteState = default(SpriteState);
-		spriteState.highlightedSprite = MachineryStyle.RadioOffHover;
-		spriteState.pressedSprite = MachineryStyle.RadioPressed;
-		obj9.spriteState = spriteState;
-		legendLabel = Text(val14, "Label", 13f, BodyTextColor, TextAlignmentOptions.MidlineLeft);
-		TopLeft(legendLabel.rectTransform, 28f, 0f, 160f, 32f);
-		legendToggle.SetIsOnWithoutNotify(legendSetting.Value);
-		((UnityEvent<bool>)(object)legendToggle.onValueChanged).AddListener((UnityAction<bool>)delegate(bool value)
-		{
-			legendSetting.Set(value);
-			layoutKey = null;
-			if (latest != null)
-			{
-				Render(latest);
-			}
-		});
-		legendSettingGroup = val14.gameObject.AddComponent<CanvasGroup>();
+
+		// Font size and row spacing: label, then [-] value [+].
 		fontLabel = Text(settingsPanel, "FontLabel", 13f, BodyTextColor, TextAlignmentOptions.MidlineLeft);
-		TopLeft(fontLabel.rectTransform, 16f, -208f, 188f, 28f);
-		fontMinus = CreateFontButton("Minus", "−", 16f, -1);
-		fontPlus = CreateFontButton("Plus", "+", 108f, 1);
+		TopLeft(fontLabel.rectTransform, 16f, -60f, 188f, 28f);
+		fontMinus = CreateStepButton("FontMinus", 16f, -94f, () => fontSetting.Set(Mathf.Clamp(FontSize - 1, 10, 18)), "−");
+		fontPlus = CreateStepButton("FontPlus", 108f, -94f, () => fontSetting.Set(Mathf.Clamp(FontSize + 1, 10, 18)), "+");
 		fontValue = Text(settingsPanel, "FontValue", 16f, ThemeColor, TextAlignmentOptions.Center);
-		TopLeft(fontValue.rectTransform, 44f, -244f, 60f, 32f);
+		TopLeft(fontValue.rectTransform, 44f, -90f, 60f, 32f);
 		spacingLabel = Text(settingsPanel, "SpacingLabel", 13f, BodyTextColor, TextAlignmentOptions.MidlineLeft);
-		TopLeft(spacingLabel.rectTransform, 16f, -286f, 188f, 28f);
-		spacingMinus = CreateFontButton("SpacingMinus", "−", 16f, -10, spacing: true);
-		spacingPlus = CreateFontButton("SpacingPlus", "+", 108f, 10, spacing: true);
+		TopLeft(spacingLabel.rectTransform, 16f, -130f, 188f, 28f);
+		spacingMinus = CreateStepButton("SpacingMinus", 16f, -164f, () => spacingSetting.Set(Mathf.Clamp(RowSpacing - 10, 70, 150)), "−");
+		spacingPlus = CreateStepButton("SpacingPlus", 108f, -164f, () => spacingSetting.Set(Mathf.Clamp(RowSpacing + 10, 70, 150)), "+");
 		spacingValue = Text(settingsPanel, "SpacingValue", 16f, ThemeColor, TextAlignmentOptions.Center);
-		TopLeft(spacingValue.rectTransform, 44f, -322f, 60f, 32f);
-		TextMeshProUGUI obj10 = Text(settingsPanel, "HeightTitle", 13f, BodyTextColor, TextAlignmentOptions.MidlineLeft);
-		TopLeft(obj10.rectTransform, 16f, -364f, 188f, 28f);
-		obj10.text = L10n.T("shell_height");
-		RectTransform val18 = Child("HeightMode", settingsPanel);
-		TopLeft(val18, 16f, -398f, 188f, 32f);
-		AddImage(val18, Color.clear, raycast: true);
-		heightModeToggle = val18.gameObject.AddComponent<Toggle>();
-		RectTransform val19 = Child("Box", val18);
-		TopLeft(val19, 0f, -6f, 20f, 20f);
-		Image val20 = AddImage(val19, Color.white, raycast: false);
-		val20.sprite = MachineryStyle.RadioOff;
-		val20.preserveAspect = true;
-		RectTransform rect5 = Child("Check", val19);
-		Stretch(rect5);
-		Image val21 = AddImage(rect5, Color.white, raycast: false);
-		val21.sprite = MachineryStyle.RadioOn;
-		val21.preserveAspect = true;
-		heightModeToggle.targetGraphic = (Graphic)(object)val20;
-		heightModeToggle.graphic = (Graphic)(object)val21;
-		heightModeToggle.transition = Selectable.Transition.SpriteSwap;
-		Toggle obj11 = heightModeToggle;
-		spriteState = default(SpriteState);
-		spriteState.highlightedSprite = MachineryStyle.RadioOffHover;
-		spriteState.pressedSprite = MachineryStyle.RadioPressed;
-		obj11.spriteState = spriteState;
-		heightModeLabel = Text(val18, "Label", 13f, BodyTextColor, TextAlignmentOptions.MidlineLeft);
-		TopLeft(heightModeLabel.rectTransform, 28f, 0f, 160f, 32f);
+		TopLeft(spacingValue.rectTransform, 44f, -160f, 60f, 32f);
+
+		// Shell height: auto / fixed, then [-] input [+] for the fixed height.
+		heightTitle = Text(settingsPanel, "HeightTitle", 13f, BodyTextColor, TextAlignmentOptions.MidlineLeft);
+		TopLeft(heightTitle.rectTransform, 16f, -200f, 188f, 28f);
+		heightModeToggle = CreateToggle("HeightMode", -230f, out heightModeLabel);
 		heightModeToggle.SetIsOnWithoutNotify(fixedHeightSetting.Value);
-		((UnityEvent<bool>)(object)heightModeToggle.onValueChanged).AddListener((UnityAction<bool>)delegate(bool value)
+		heightModeToggle.onValueChanged.AddListener((UnityAction<bool>)delegate(bool value)
 		{
 			fixedHeightSetting.Set(value);
 			RefreshHeight();
 		});
-		heightMinus = CreateFontButton("HeightMinus", "−", 16f, 0);
-		heightPlus = CreateFontButton("HeightPlus", "+", 108f, 0);
-		TopLeft((RectTransform)heightMinus.transform, 16f, -448f, 24f, 24f);
-		TopLeft((RectTransform)heightPlus.transform, 108f, -448f, 24f, 24f);
-		((UnityEventBase)heightMinus.onClick).RemoveAllListeners();
-		((UnityEventBase)heightPlus.onClick).RemoveAllListeners();
-		heightMinus.onClick.AddListener((UnityAction)delegate
-		{
-			SetHeight((ShellHeight - 1) / 10 * 10);
-		});
-		heightPlus.onClick.AddListener((UnityAction)delegate
-		{
-			SetHeight((ShellHeight / 10 + 1) * 10);
-		});
-		RectTransform val22 = Child("HeightInput", settingsPanel);
-		TopLeft(val22, 44f, -444f, 60f, 32f);
-		Image targetGraphic = AddImage(val22, new Color(0f, 0f, 0f, 0.08f), raycast: true);
-		TextMeshProUGUI val23 = Text(val22, "Value", 16f, ThemeColor, TextAlignmentOptions.Center);
-		Stretch(val23.rectTransform);
-		heightInput = val22.gameObject.AddComponent<TMP_InputField>();
-		heightInput.targetGraphic = (Graphic)(object)targetGraphic;
-		heightInput.textViewport = val22;
-		heightInput.textComponent = (TMP_Text)(object)val23;
+		RectTransform heightControls = Child("HeightControls", settingsPanel);
+		Stretch(heightControls);
+		heightControlsGroup = heightControls.gameObject.AddComponent<CanvasGroup>();
+		heightMinus = CreateStepButton("HeightMinus", 16f, -272f, () => SetHeight((ShellHeight - 1) / 10 * 10), "−");
+		heightPlus = CreateStepButton("HeightPlus", 108f, -272f, () => SetHeight((ShellHeight / 10 + 1) * 10), "+");
+		heightMinus.transform.SetParent(heightControls, false);
+		heightPlus.transform.SetParent(heightControls, false);
+		RectTransform inputRect = Child("HeightInput", heightControls);
+		TopLeft(inputRect, 44f, -268f, 60f, 32f);
+		Image inputImage = AddImage(inputRect, new Color(0f, 0f, 0f, 0.08f), raycast: true);
+		TextMeshProUGUI inputText = Text(inputRect, "Value", 16f, ThemeColor, TextAlignmentOptions.Center);
+		Stretch(inputText.rectTransform);
+		heightInput = inputRect.gameObject.AddComponent<TMP_InputField>();
+		heightInput.targetGraphic = inputImage;
+		heightInput.textViewport = inputRect;
+		heightInput.textComponent = inputText;
 		heightInput.contentType = TMP_InputField.ContentType.IntegerNumber;
 		heightInput.characterLimit = 4;
-		((UnityEvent<string>)(object)heightInput.onEndEdit).AddListener((UnityAction<string>)delegate(string value)
+		heightInput.onEndEdit.AddListener((UnityAction<string>)delegate(string value)
 		{
-			if (int.TryParse(value, out var result))
+			if (int.TryParse(value, out int result))
 			{
 				SetHeight(result);
 			}
 			heightInput.SetTextWithoutNotify(ShellHeight.ToString());
 		});
-		RectTransform val24 = Child("HeightControls", settingsPanel);
-		Stretch(val24);
-		heightControlsGroup = val24.gameObject.AddComponent<CanvasGroup>();
-		heightMinus.transform.SetParent(val24, false);
-		heightPlus.transform.SetParent(val24, false);
-		val22.SetParent(val24, false);
-		RectTransform val25 = Child("PersistPins", settingsPanel);
-		TopLeft(val25, 16f, -140f, 188f, 32f);
-		AddImage(val25, Color.clear, raycast: true);
-		persistPinsToggle = val25.gameObject.AddComponent<Toggle>();
-		RectTransform val26 = Child("Box", val25);
-		TopLeft(val26, 0f, -6f, 20f, 20f);
-		Image val27 = AddImage(val26, Color.white, raycast: false);
-		val27.sprite = MachineryStyle.RadioOff;
-		val27.preserveAspect = true;
-		RectTransform rect6 = Child("Check", val26);
-		Stretch(rect6);
-		Image val28 = AddImage(rect6, Color.white, raycast: false);
-		val28.sprite = MachineryStyle.RadioOn;
-		val28.preserveAspect = true;
-		persistPinsToggle.targetGraphic = (Graphic)(object)val27;
-		persistPinsToggle.graphic = (Graphic)(object)val28;
-		persistPinsToggle.transition = Selectable.Transition.SpriteSwap;
-		Toggle obj12 = persistPinsToggle;
-		spriteState = default(SpriteState);
-		spriteState.highlightedSprite = MachineryStyle.RadioOffHover;
-		spriteState.pressedSprite = MachineryStyle.RadioPressed;
-		obj12.spriteState = spriteState;
-		TextMeshProUGUI obj13 = Text(val25, "Label", 13f, BodyTextColor, TextAlignmentOptions.MidlineLeft);
-		TopLeft(obj13.rectTransform, 28f, 0f, 160f, 32f);
-		obj13.text = L10n.T("persist_pins");
-		TextMeshProUGUI obj14 = Text(settingsPanel, "PersistPinsDescription", 11f, BodyTextColor, TextAlignmentOptions.TopLeft);
-		TopLeft(obj14.rectTransform, 16f, -178f, 188f, 20f);
-		obj14.text = L10n.T("persist_description");
-		obj14.enableWordWrapping = false;
-		obj14.color = new Color(BodyTextColor.r, BodyTextColor.g, BodyTextColor.b, 0.75f);
-		persistPinsToggle.SetIsOnWithoutNotify(persistPinsSetting.Value);
-		((UnityEvent<bool>)(object)persistPinsToggle.onValueChanged).AddListener((UnityAction<bool>)delegate(bool value)
+
+		// Live changes per second: on / off, then slow fade or "until the next scan".
+		RectTransform changesDivider = Child("ChangesDivider", settingsPanel);
+		TopLeft(changesDivider, 16f, -316f, 188f, 1f);
+		AddImage(changesDivider, Color.Lerp(ScreenColor, ThemeColor, 0.4f), raycast: false);
+		changesToggle = CreateToggle("ShowChanges", -326f, out changesLabel);
+		changesToggle.gameObject.AddComponent<CustomUITooltipTrigger>().tooltipText = L10n.T("show_changes_tt");
+		changesToggle.onValueChanged.AddListener((UnityAction<bool>)delegate(bool value)
 		{
-			persistPinsSetting.Set(value);
-			if (!value)
-			{
-				chemicalPinsSetting.Set("");
-				waterPinsSetting.Set("");
-			}
-			ModEntry.UpdatePinPersistence(value);
+			showChangesSetting.Set(value);
+			RefreshHeight();
+		});
+		slowFadeToggle = CreateToggle("SlowFade", -362f, out slowFadeLabel);
+		slowFadeToggle.gameObject.AddComponent<CustomUITooltipTrigger>().tooltipText = L10n.T("slow_change_fade_tt");
+		slowFadeGroup = slowFadeToggle.gameObject.AddComponent<CanvasGroup>();
+		slowFadeToggle.onValueChanged.AddListener((UnityAction<bool>)delegate(bool value)
+		{
+			slowFadeSetting.Set(value);
 		});
 		settingsPanel.SetAsLastSibling();
 		settingsPanel.gameObject.SetActive(false);
 	}
 
-	internal void UpdatePinPersistence(bool enabled)
+	/// <summary>Radio-style toggle with a label, full settings width, 32 px high.</summary>
+	private Toggle CreateToggle(string name, float y, out TextMeshProUGUI label)
 	{
-		if (enabled)
-		{
-			SavePins();
-		}
-		else
-		{
-			SavedPins.Set("");
-		}
-		forceOrder = true;
-		RefreshHeight();
+		RectTransform root = Child(name, settingsPanel);
+		TopLeft(root, 16f, y, 188f, 32f);
+		AddImage(root, Color.clear, raycast: true);
+		Toggle toggle = root.gameObject.AddComponent<Toggle>();
+		RectTransform box = Child("Box", root);
+		TopLeft(box, 0f, -6f, 20f, 20f);
+		Image boxImage = AddImage(box, Color.white, raycast: false);
+		boxImage.sprite = MachineryStyle.RadioOff;
+		boxImage.preserveAspect = true;
+		RectTransform check = Child("Check", box);
+		Stretch(check);
+		Image checkImage = AddImage(check, Color.white, raycast: false);
+		checkImage.sprite = MachineryStyle.RadioOn;
+		checkImage.preserveAspect = true;
+		toggle.targetGraphic = boxImage;
+		toggle.graphic = checkImage;
+		toggle.transition = Selectable.Transition.SpriteSwap;
+		SpriteState spriteState = default(SpriteState);
+		spriteState.highlightedSprite = MachineryStyle.RadioOffHover;
+		spriteState.pressedSprite = MachineryStyle.RadioPressed;
+		toggle.spriteState = spriteState;
+		label = Text(root, "Label", 13f, BodyTextColor, TextAlignmentOptions.MidlineLeft);
+		TopLeft(label.rectTransform, 28f, 0f, 160f, 32f);
+		return toggle;
 	}
 
 	private void SetHeight(int value)
@@ -1481,44 +1344,36 @@ internal sealed class ScannerPanel : IDisposable
 		}
 	}
 
-	private Button CreateFontButton(string name, string symbol, float x, int delta, bool spacing = false)
+	/// <summary>Small [-] / [+] button; the setting change re-renders the panel.</summary>
+	private Button CreateStepButton(string name, float x, float y, Action change, string symbol)
 	{
-		RectTransform val = Child(name, settingsPanel);
-		TopLeft(val, x, spacing ? (-326f) : (-248f), 24f, 24f);
-		Image val2 = AddImage(val, Color.white, raycast: true);
-		val2.sprite = MachineryStyle.ButtonNormal;
-		val2.type = Image.Type.Sliced;
-		val2.pixelsPerUnitMultiplier = 0.5f;
-		Button obj = val.gameObject.AddComponent<Button>();
-		obj.targetGraphic = (Graphic)(object)val2;
-		obj.transition = Selectable.Transition.SpriteSwap;
+		RectTransform rect = Child(name, settingsPanel);
+		TopLeft(rect, x, y, 24f, 24f);
+		Image image = AddImage(rect, Color.white, raycast: true);
+		image.sprite = MachineryStyle.ButtonNormal;
+		image.type = Image.Type.Sliced;
+		image.pixelsPerUnitMultiplier = 0.5f;
+		Button button = rect.gameObject.AddComponent<Button>();
+		button.targetGraphic = image;
+		button.transition = Selectable.Transition.SpriteSwap;
 		SpriteState spriteState = default(SpriteState);
 		spriteState.highlightedSprite = MachineryStyle.ButtonHover;
 		spriteState.pressedSprite = MachineryStyle.ButtonPressed;
-		obj.spriteState = spriteState;
-		TextMeshProUGUI obj2 = Text(val, "Label", 18f, MachineryStyle.BUTTON_TEXT, TextAlignmentOptions.Center);
-		obj2.text = symbol;
-		Center(obj2.rectTransform, 0f, 0f, 24f, 40f);
-		obj2.overflowMode = TextOverflowModes.Overflow;
-		obj2.enableWordWrapping = false;
-		obj.onClick.AddListener((UnityAction)delegate
+		button.spriteState = spriteState;
+		TextMeshProUGUI label = Text(rect, "Label", 18f, MachineryStyle.BUTTON_TEXT, TextAlignmentOptions.Center);
+		label.text = symbol;
+		Center(label.rectTransform, 0f, 0f, 24f, 40f);
+		label.overflowMode = TextOverflowModes.Overflow;
+		button.onClick.AddListener((UnityAction)delegate
 		{
-			if (spacing)
-			{
-				spacingSetting.Set(Mathf.Clamp(RowSpacing + delta, 70, 150));
-			}
-			else
-			{
-				fontSetting.Set(Mathf.Clamp(FontSize + delta, 10, 18));
-			}
+			change();
 			layoutKey = null;
 			if (latest != null)
 			{
 				Render(latest);
 			}
-			scroll.verticalNormalizedPosition = 1f;
 		});
-		return obj;
+		return button;
 	}
 
 	private void BuildChemicalArt()
@@ -1635,14 +1490,13 @@ internal sealed class ScannerPanel : IDisposable
 		return false;
 	}
 
-	private void Layout(int rowCount, int legendMask)
+	private void Layout(int rowCount)
 	{
 		bool hasBottomAction = HasBottomAction;
 		bool flag = chem != null && HasChemicalEffects();
 		float num = (hasBottomAction ? 0f : 70f);
 		float num2 = ((chem != null && !flag) ? 65f : 0f);
-		int num3 = Mathf.Clamp(rowCount, 2, 6);
-		string text = fixedHeightSetting.Value + "|" + ShellHeight + "|" + hasBottomAction + "|" + flag + "|" + FontSize + "|" + RowSpacing + "|" + ShowLegend + "|" + ShowBars + "|" + pinnedCount + "|" + rowCount + "|" + legendMask + "|" + barLeft + "|" + orderLabel.text + "|" + string.Join("|", ((TMP_Text)legend[0]).text, ((TMP_Text)legend[1]).text, ((TMP_Text)legend[2]).text, ((TMP_Text)legend[3]).text) + "|" + template.font.GetInstanceID() + "|" + ShowSpectrum + "|" + spectrumHeight + "|" + listHeight + "|" + SlimCasing;
+		string text = fixedHeightSetting.Value + "|" + ShellHeight + "|" + hasBottomAction + "|" + flag + "|" + FontSize + "|" + RowSpacing + "|" + pinnedCount + "|" + rowCount + "|" + template.font.GetInstanceID() + "|" + spectrumHeight + "|" + listHeight;
 		if (layoutKey == text)
 		{
 			return;
@@ -1651,8 +1505,8 @@ internal sealed class ScannerPanel : IDisposable
 		float num4 = ((water != null) ? 620f : 560f);
 		float num5 = ((water != null) ? 804f : 744f) + spectrumHeight;
 		float num6 = 220f;
-		float num7 = (ShowSpectrum ? Mathf.Clamp(listHeight, 2f * RowHeight, 6f * RowHeight + (float)groupCount * HeaderHeight + ((pinnedCount > 0) ? 6f : 0f)) : ((float)num3 * RowHeight + ((pinnedCount > 0) ? 6f : 0f)));
-		float num8 = ((chem != null) ? 451f : 549f) + num7 + (ShowLegend ? 36f : 0f) + (flag ? 65f : 0f) - num + spectrumHeight - HeadingSaved;
+		float num7 = Mathf.Clamp(listHeight, 2f * RowHeight, 6f * RowHeight + (float)groupCount * HeaderHeight + ((pinnedCount > 0) ? 6f : 0f));
+		float num8 = ((chem != null) ? 451f : 549f) + num7 + (flag ? 65f : 0f) - num + spectrumHeight - HeadingSaved;
 		float num9 = (fixedHeightSetting.Value ? ((float)ShellHeight) : Mathf.Clamp(num8, num4, num5));
 		if (fixedHeightSetting.Value && water != null)
 		{
@@ -1668,7 +1522,6 @@ internal sealed class ScannerPanel : IDisposable
 			chemicalArt.anchoredPosition = new Vector2(0f, (num11 - num12) * 0.5f);
 		}
 		viewHeight = ((chem != null) ? (180f + num + num2 + num10) : (num9 - 549f + num)) - spectrumHeight + HeadingSaved;
-		screenExtension.gameObject.SetActive(true);
 		if (chem != null)
 		{
 			Center(screen, 0f, 1f - num * 0.5f + 6f, 348f, 450f + num + num10);
@@ -1683,95 +1536,31 @@ internal sealed class ScannerPanel : IDisposable
 			((Component)screen.Find("BLS_EffectDivider")).gameObject.SetActive(flag);
 			PositionLine("EffectDivider", 0f, -155f - (num + num10) * 0.5f, 344f, 2f);
 		}
-		float num13 = Mathf.Ceil(orderLabel.GetPreferredValues(orderLabel.text).x) + 16f;
-		num13 = Mathf.Clamp(num13, 32f, 180f);
-		TopLeft(order, 320f - num13, 0f, num13, 20f);
-		TopLeft(heading.rectTransform, 0f, 0f, 312f - num13, 20f);
-		float y = 0f - HeadingHeight - spectrumHeight - viewHeight - 2f;
-		int legendLines = 0;
-		List<int> lineItems = new List<int>();
-		float[] widths = new float[legend.Length];
-		float lineWidth = 0f;
-		for (int i = 0; i < legend.Length; i++)
+		if (chem != null)
 		{
-			bool flag2 = ShowLegend && (legendMask & (1 << (int)LegendKinds[i])) != 0;
-			((Component)legendMarks[i]).gameObject.SetActive(flag2);
-			((Component)legend[i]).gameObject.SetActive(flag2);
-			if (flag2)
-			{
-				widths[i] = 10f + Mathf.Ceil(((TMP_Text)legend[i]).GetPreferredValues(((TMP_Text)legend[i]).text).x) + 2f;
-				if (lineItems.Count > 0 && lineWidth + 8f + widths[i] > 320f)
-				{
-					PlaceLegendLine();
-				}
-				lineWidth += ((lineItems.Count > 0) ? 8f : 0f) + widths[i];
-				lineItems.Add(i);
-			}
-		}
-		PlaceLegendLine();
-		if (chem != null && legendLines > 1)
-		{
-			float num14 = Mathf.Ceil((float)(legendLines - 1) * 18f / 30f) * 30f;
-			viewHeight -= num14;
-			for (int j = 0; j < legend.Length; j++)
-			{
-				if (((Component)legend[j]).gameObject.activeSelf)
-				{
-					RectTransform obj = legendMarks[j];
-					obj.anchoredPosition += new Vector2(0f, num14);
-					RectTransform rectTransform = ((TMP_Text)legend[j]).rectTransform;
-					rectTransform.anchoredPosition += new Vector2(0f, num14);
-				}
-			}
-		}
-		if (chem != null && !ShowLegend)
-		{
+			// The legend line of the original layout is gone; its 18 px go to the rows.
 			viewHeight += 18f;
-		}
-		if (water != null && legendLines > 0)
-		{
-			float num15 = (float)legendLines * 18f;
-			viewHeight -= num15;
-			for (int k = 0; k < legend.Length; k++)
-			{
-				RectTransform obj2 = legendMarks[k];
-				obj2.anchoredPosition += new Vector2(0f, num15);
-				RectTransform rectTransform2 = ((TMP_Text)legend[k]).rectTransform;
-				rectTransform2.anchoredPosition += new Vector2(0f, num15);
-			}
 		}
 		if (hasBottomAction && (water != null || !flag))
 		{
-			float num16 = viewHeight;
 			float num17 = num9 * 0.5f - ((water != null) ? 365f : 294f);
 			float num18 = (0f - num9) * 0.5f + 114f;
-			viewHeight = Mathf.Max(0f, num17 - num18 - 18f - (float)legendLines * 18f - spectrumHeight + HeadingSaved);
-			float num19 = viewHeight - num16;
-			for (int l = 0; l < legend.Length; l++)
-			{
-				RectTransform obj3 = legendMarks[l];
-				obj3.anchoredPosition -= new Vector2(0f, num19);
-				RectTransform rectTransform3 = ((TMP_Text)legend[l]).rectTransform;
-				rectTransform3.anchoredPosition -= new Vector2(0f, num19);
-			}
+			viewHeight = Mathf.Max(0f, num17 - num18 - 18f - spectrumHeight + HeadingSaved);
 		}
 		float num20 = ((pinnedCount > 0 && pinnedCount < rowCount) ? 6f : 0f);
 		viewHeight = Mathf.Max(viewHeight, Mathf.Min(listHeight, 2f * RowHeight));
 		bool flag3 = listHeight > viewHeight + 0.5f;
 		viewWidth = 320f - (flag3 ? 14f : 0f);
-		trackWidth = viewWidth - barLeft - 4f - PercentWidth;
 		pinnedViewport.gameObject.SetActive(false);
 		pinDivider.SetParent(content, false);
 		pinDivider.gameObject.SetActive(num20 > 0f);
 		TopLeft(pinDivider, 18f, (float)(-pinnedCount) * RowHeight - 2f, viewWidth - 18f, 1f);
-		TopLeft(viewport, 0f, 0f - HeadingHeight - spectrumHeight, viewWidth, viewHeight);
-		TopLeft((RectTransform)scroll.verticalScrollbar.transform, 314f, 0f - HeadingHeight - spectrumHeight, 6f, viewHeight);
+		TopLeft(viewport, 0f, 0f - spectrumHeight, viewWidth, viewHeight);
+		TopLeft((RectTransform)scroll.verticalScrollbar.transform, 314f, 0f - spectrumHeight, 6f, viewHeight);
 		scroll.verticalScrollbar.gameObject.SetActive(flag3);
 		foreach (RowView row in rows)
 		{
 			row.Root.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, viewWidth);
-			TopLeft((RectTransform)row.Fill.transform.parent, barLeft, -11f, trackWidth, 8f);
-			TopLeft(row.Percent.rectTransform, viewWidth - PercentWidth, -1f, PercentWidth, 28f);
 		}
 		if (!flag3)
 		{
@@ -1780,7 +1569,7 @@ internal sealed class ScannerPanel : IDisposable
 		}
 		if (water != null)
 		{
-			float num21 = HeadingHeight + spectrumHeight + viewHeight + 2f + (float)legendLines * 18f;
+			float num21 = spectrumHeight + viewHeight + 2f;
 			float num22 = 127f + num21 + 8f;
 			float num23 = num9 * 0.5f - num6;
 			vanillaPanel.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, num9);
@@ -1791,10 +1580,6 @@ internal sealed class ScannerPanel : IDisposable
 			float num26 = (hasBottomAction ? 10f : 0f);
 			Center(screen, 0f, num23 - num22 * 0.5f + 6f + num26 * 0.5f, 336f, num22 + 36f - num26);
 			LayoutScreenSurround();
-			if (settingsPanel != null)
-			{
-				settingsPanel.anchoredPosition = new Vector2(settingsPanel.anchoredPosition.x, screenExtension.anchoredPosition.y + screenExtension.sizeDelta.y * 0.5f - num9 * 0.5f + 3f);
-			}
 			PositionLine("TitleDivider", 0f, num22 * 0.5f - 51f - num26 * 0.5f, 332f, 2f);
 			PositionLine("TestDivider", 0f, num22 * 0.5f - 123f - num26 * 0.5f, 332f, 2f);
 			Center(waterHeaderRoot, 0f, num23 - 21f + 6f, 312f, 60f);
@@ -1823,23 +1608,6 @@ internal sealed class ScannerPanel : IDisposable
 			}
 		}
 		LayoutScreenSurround();
-		void PlaceLegendLine()
-		{
-			if (lineItems.Count != 0)
-			{
-				float num29 = 320f - lineWidth;
-				foreach (int item2 in lineItems)
-				{
-					TopLeft(legendMarks[item2], num29, y - 7f, 6f, 6f);
-					TopLeft(((TMP_Text)legend[item2]).rectTransform, num29 + 10f, y, widths[item2] - 10f, 20f);
-					num29 += widths[item2] + 8f;
-				}
-				legendLines++;
-				y -= 18f;
-				lineItems.Clear();
-				lineWidth = 0f;
-			}
-		}
 	}
 
 	private void LayoutScreenSurround()
@@ -1847,54 +1615,36 @@ internal sealed class ScannerPanel : IDisposable
 		screenLining.gameObject.SetActive(true);
 		bool hasBottomAction = HasBottomAction;
 		PixelPanelGraphic lining = screenLining.GetComponent<PixelPanelGraphic>();
-		float liningRadius = (SlimCasing ? 40f : 56f);
-		if (lining.RoundedRadius != liningRadius)
+		if (lining.RoundedRadius != 40f)
 		{
-			lining.RoundedRadius = liningRadius;
+			lining.RoundedRadius = 40f;
 			lining.SetVerticesDirty();
 		}
-		float side = (SlimCasing ? (SlimLining * 2f) : ((water != null) ? 48f : 44f));
-		float vertical = (SlimCasing ? (SlimLining * 2f) : 52f);
-		Center(screenLining, screen.anchoredPosition.x, screen.anchoredPosition.y - (hasBottomAction ? 6f : 0f), screen.sizeDelta.x + side, screen.sizeDelta.y + (hasBottomAction ? 64f : vertical));
+		float side = SlimLining * 2f;
+		Center(screenLining, screen.anchoredPosition.x, screen.anchoredPosition.y - (hasBottomAction ? 6f : 0f), screen.sizeDelta.x + side, screen.sizeDelta.y + (hasBottomAction ? 64f : side));
 		if (hasBottomAction)
 		{
-			float num = screen.anchoredPosition.y + screen.sizeDelta.y * 0.5f + (SlimCasing ? SlimLining : 26f);
+			float num = screen.anchoredPosition.y + screen.sizeDelta.y * 0.5f + SlimLining;
 			Rect rect = vanillaPanel.rect;
 			float num2 = (0f - rect.height) * 0.5f + 34f;
 			Center(screenLining, 0f, (num + num2) * 0.5f, screen.sizeDelta.x + side, num - num2);
 		}
-		PixelPanelGraphic component = screenExtension.GetComponent<PixelPanelGraphic>();
-		component.RoundedRadius = 44f;
-		component.SetVerticesDirty();
-		Center(screenExtension, screen.anchoredPosition.x, screen.anchoredPosition.y, screen.sizeDelta.x + 24f, screen.sizeDelta.y + 24f);
-		screenExtension.gameObject.SetActive(!SlimCasing);
 		LayoutCasing();
 	}
 
 	/// <summary>
-	/// Slim mode: hide the stretched device sprite and wrap the screen in the same thin casing the settings panel
-	/// uses (sprite-cut for the chemical scanner, teal pixel panel for the water scanner). Close and settings
-	/// buttons move onto the casing's top bar; the settings panel docks next to the casing.
+	/// The stretched device sprite stays hidden; the screen sits in the same thin casing the settings panel
+	/// uses (sprite-cut for the chemical scanner, teal pixel panel for the water scanner). Close, settings and
+	/// memory buttons sit on the casing's top bar; the settings panel docks next to the casing.
 	/// </summary>
 	private void LayoutCasing()
 	{
-		bool slim = SlimCasing;
 		RectTransform art = ((waterArt != null) ? waterArt : chemicalArt);
 		if (art != null)
 		{
-			art.gameObject.SetActive(!slim);
+			art.gameObject.SetActive(false);
 		}
-		slimCasing.gameObject.SetActive(slim);
-		if (!slim)
-		{
-			closeClassic?.Restore();
-			gearClassic?.Restore();
-			if (settingsPanel != null)
-			{
-				settingsPanel.anchoredPosition = new Vector2(settingsClassicPosition.x, (water != null) ? settingsPanel.anchoredPosition.y : settingsClassicPosition.y);
-			}
-			return;
-		}
+		slimCasing.gameObject.SetActive(true);
 		Vector2 liningCenter = screenLining.anchoredPosition;
 		Vector2 liningSize = screenLining.sizeDelta;
 		float left = liningCenter.x - liningSize.x * 0.5f - SlimInset;
@@ -1913,12 +1663,18 @@ internal sealed class ScannerPanel : IDisposable
 		if (gearRect != null)
 		{
 			PlaceTopRight(gearRect, x, buttonY);
+			x -= gearRect.rect.width + 6f;
+		}
+		foreach (RectTransform memoryButton in memoryButtons)
+		{
+			PlaceTopRight(memoryButton, x, buttonY);
+			x -= memoryButton.rect.width + 4f;
 		}
 		if (settingsPanel != null)
 		{
 			Rect panelRect = vanillaPanel.rect;
 			float sx = right + 12f - panelRect.width * 0.5f;
-			float sy = ((water != null) ? settingsPanel.anchoredPosition.y : (top - panelRect.height * 0.5f));
+			float sy = top - panelRect.height * 0.5f;
 			settingsPanel.anchoredPosition = new Vector2(sx, sy);
 		}
 	}
@@ -1994,20 +1750,16 @@ internal sealed class ScannerPanel : IDisposable
 		TextMeshProUGUI val2 = Text(val, "Name", 13f, BodyTextColor, TextAlignmentOptions.MidlineLeft);
 		val2.raycastTarget = true;
 		CustomUITooltipTrigger tooltip = val2.gameObject.AddComponent<CustomUITooltipTrigger>();
-		TopLeft(val2.rectTransform, 0f, 0f, barLeft - 4f, RowHeight);
-		TextMeshProUGUI val3 = Text(val, "Volume", 13f, BodyTextColor, TextAlignmentOptions.MidlineLeft);
-		val3.richText = true; // tank / extraction suffixes are colored
-		TopLeft(val3.rectTransform, 0f, 0f, barLeft - 4f, RowHeight);
-		RectTransform val4 = Child("Track", val);
-		TopLeft(val4, barLeft, -11f, trackWidth, 8f);
-		AddImage(val4, TrackColor, raycast: false);
-		RectTransform obj = Child("Fill", val4);
-		Stretch(obj);
-		obj.pivot = new Vector2(0f, 0.5f);
-		Image fill = AddImage(obj, OtherColor, raycast: false);
+		TopLeft(val2.rectTransform, 18f, 0f, 160f, RowHeight);
+		TextMeshProUGUI val3 = Text(val, "Volume", 13f, BodyTextColor, TextAlignmentOptions.MidlineRight);
+		val3.richText = true; // tank / extraction / recipe suffixes are colored
+		TopLeft(val3.rectTransform, 180f, 0f, 60f, RowHeight);
+		RectTransform squareRect = Child("Square", val);
+		TopLeft(squareRect, viewWidth - PercentWidth - 8f, -8f, 6f, 6f);
+		Image square = AddImage(squareRect, OtherColor, raycast: false);
 		TextMeshProUGUI val5 = Text(val, "Percent", 14f, BodyTextColor, TextAlignmentOptions.MidlineRight);
 		TopLeft(val5.rectTransform, viewWidth - PercentWidth, -1f, PercentWidth, 28f);
-		RowView row = new RowView(val, val2, val3, val5, fill, tooltip);
+		RowView row = new RowView(val, val2, val3, val5, square, tooltip);
 		val3.raycastTarget = true;
 		val5.raycastTarget = true;
 		row.VolumeTooltip = val3.gameObject.AddComponent<CustomUITooltipTrigger>();
@@ -2023,6 +1775,9 @@ internal sealed class ScannerPanel : IDisposable
 		row.Drop.raycastTarget = true;
 		row.DropTooltip = dropRect.gameObject.AddComponent<CustomUITooltipTrigger>();
 		dropRect.gameObject.SetActive(false);
+		row.Delta = Text(val, "Delta", 11f, BodyTextColor, TextAlignmentOptions.MidlineRight);
+		row.Delta.overflowMode = TextOverflowModes.Overflow;
+		row.Delta.gameObject.SetActive(false);
 		Button obj2 = val6.gameObject.AddComponent<Button>();
 		obj2.targetGraphic = (Graphic)(object)row.Pin;
 		obj2.onClick.AddListener((UnityAction)delegate
@@ -2095,7 +1850,7 @@ internal sealed class ScannerPanel : IDisposable
 
 	private string RowSuffix(ComponentRow row)
 	{
-		return TankSuffix(row) + ExtractionSuffix(row);
+		return TankSuffix(row) + ExtractionSuffix(row) + recipes.Suffix(row.Identifier, TankCleanColor, TankWarnColor);
 	}
 
 	private string TankSuffix(ComponentRow row)
@@ -2141,30 +1896,17 @@ internal sealed class ScannerPanel : IDisposable
 		return string.Empty;
 	}
 
-	private void LayoutRowLabel(RowView row)
+	private static float DeltaWidth(RowView row)
 	{
-		if (ShowSpectrum)
+		if (row.Delta == null || !row.Delta.gameObject.activeSelf || string.IsNullOrEmpty(row.Delta.text))
 		{
-			LayoutSpectrumRowLabel(row);
-			return;
+			return 0f;
 		}
-		row.Volume.enableAutoSizing = false;
-		float num =(RowBars ? barLeft : (viewWidth - PercentWidth - (ShowSpectrum ? 12f : 4f)));
-		float num2 = Mathf.Ceil(row.Volume.GetPreferredValues(row.Volume.text).x) + 2f;
-		bool hasDrop = row.Drop != null && row.Drop.gameObject.activeSelf;
-		float dropSpace = (hasDrop ? DropWidth : 0f);
-		float num3 = Mathf.Min(Mathf.Ceil(row.Name.GetPreferredValues(row.Name.text).x) + 1f, Mathf.Max(0f, num - 4f - num2 - 18f - dropSpace));
-		TopLeft(row.Name.rectTransform, 18f, 0f, num3, RowHeight);
-		TopLeft(row.Volume.rectTransform, 18f + num3, 0f, num2, RowHeight);
-		if (hasDrop)
-		{
-			TopLeft(row.Drop.rectTransform, 18f + num3 + num2, 0f, DropWidth, RowHeight);
-			row.Drop.SetVerticesDirty();
-		}
+		return Mathf.Ceil(row.Delta.GetPreferredValues(row.Delta.text).x) + 2f;
 	}
 
 	/// <summary>Spectrum rows: [pin] name ... [drop] volume [square] percent. The name takes all remaining width.</summary>
-	private void LayoutSpectrumRowLabel(RowView row)
+	private void LayoutRowLabel(RowView row)
 	{
 		float squareX = viewWidth - PercentWidth - 8f;
 		float volumeWidth = Mathf.Ceil(row.Volume.GetPreferredValues(row.Volume.text).x) + 2f;
@@ -2182,6 +1924,14 @@ internal sealed class ScannerPanel : IDisposable
 			nameRight -= DropWidth + 2f;
 			TopLeft(row.Drop.rectTransform, volumeX - 4f - DropWidth, 0f, DropWidth, RowHeight);
 			row.Drop.SetVerticesDirty();
+		}
+		float deltaWidth = DeltaWidth(row);
+		if (deltaWidth > 0f)
+		{
+			// The name gives way to the change label; it shrinks (auto size) before it is cut.
+			deltaWidth = Mathf.Min(deltaWidth, Mathf.Max(0f, nameRight - 18f - 60f));
+			nameRight -= deltaWidth + 4f;
+			TopLeft(row.Delta.rectTransform, nameRight + 2f, 0f, deltaWidth, RowHeight);
 		}
 		TopLeft(row.Name.rectTransform, 18f, 0f, Mathf.Max(0f, nameRight - 18f), RowHeight);
 	}
@@ -2390,6 +2140,11 @@ internal sealed class ScannerPanel : IDisposable
 			return;
 		}
 		disposed = true;
+		if (onMemoryChanged != null)
+		{
+			ScannerMemory.Changed -= onMemoryChanged;
+			onMemoryChanged = null;
+		}
 		waterQualityText?.Dispose();
 		foreach (GameObject ownedRoot in ownedRoots)
 		{
@@ -2434,29 +2189,16 @@ internal sealed class ScannerPanel : IDisposable
 	static ScannerPanel()
 	{
 		ScreenColor = ((Color32)(new Color32((byte)41, (byte)35, (byte)54, byte.MaxValue)));
-		TrackColor = ((Color32)(new Color32((byte)69, (byte)64, (byte)79, byte.MaxValue)));
 		WaterColor = ((Color32)(new Color32((byte)117, (byte)182, (byte)179, byte.MaxValue)));
 		IngredientColor = ((Color32)(new Color32((byte)173, (byte)147, (byte)193, byte.MaxValue)));
 		OtherColor = ((Color32)(new Color32((byte)201, (byte)191, (byte)154, byte.MaxValue)));
 		PollutantColor = ((Color32)(new Color32((byte)217, (byte)144, (byte)121, byte.MaxValue)));
-		LegendKinds = new ComponentKind[4]
-		{
-			ComponentKind.Liquid,
-			ComponentKind.Ingredient,
-			ComponentKind.Other,
-			ComponentKind.Pollutant
-		};
 		settingsConfig = ModConfig.For(L10n.ModId);
-		barsSetting = settingsConfig.Define("show_bars", true, "Display", (Func<string>)(() => L10n.T("show_bars")), (Func<string>)null, false);
 		fontSetting = settingsConfig.Define("component_font_size", 14, "Display", (Func<string>)(() => L10n.T("font_size")), (int?)10, (int?)18, (Func<string>)null, false);
-		persistPinsSetting = settingsConfig.Define("persist_pins", false, "Display", (Func<string>)(() => L10n.T("persist_pins")), (Func<string>)null, false);
-		chemicalPinsSetting = settingsConfig.Define("chemical_pins", "", "Display", (Func<string>)(() => L10n.T("chemical_pins")), (string[])null, (Func<string>)null, false);
-		waterPinsSetting = settingsConfig.Define("water_pins", "", "Display", (Func<string>)(() => L10n.T("water_pins")), (string[])null, (Func<string>)null, false);
 		fixedHeightSetting = settingsConfig.Define("fixed_shell_height", false, "Display", (Func<string>)(() => L10n.T("fixed_height")), (Func<string>)null, false);
 		shellHeightSetting = settingsConfig.Define("shell_height", 714, "Display", (Func<string>)(() => L10n.T("shell_height")), (int?)620, (int?)1000, (Func<string>)null, false);
 		spacingSetting = settingsConfig.Define("component_row_spacing", 100, "Display", (Func<string>)(() => L10n.T("row_spacing")), (int?)70, (int?)150, (Func<string>)null, false);
-		slimCasingSetting = settingsConfig.Define("slim_casing", true, "Display", (Func<string>)(() => L10n.T("slim_casing")), (Func<string>)null, false);
-		spectrumSetting = settingsConfig.Define("show_spectrum", true, "Display", (Func<string>)(() => L10n.T("show_spectrum")), (Func<string>)null, false);
-		legendSetting = settingsConfig.Define("show_legend", false, "Display", (Func<string>)(() => L10n.T("show_legend")), (Func<string>)null, false);
+		showChangesSetting = settingsConfig.Define("show_changes", true, "Display", (Func<string>)(() => L10n.T("show_changes")), (Func<string>)null, false);
+		slowFadeSetting = settingsConfig.Define("slow_change_fade", true, "Display", (Func<string>)(() => L10n.T("slow_change_fade")), (Func<string>)null, false);
 	}
 }

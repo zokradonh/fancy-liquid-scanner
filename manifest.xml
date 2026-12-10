@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Manifest>
-  <!-- Local variant of "Better Liquid Scanner" (Workshop 3831472187, by rikuvunua), for personal use.
+  <!-- Based on "Better Liquid Scanner" (Workshop 3831472187, by rikuvunua), decompiled and reworked.
        Do NOT enable together with the original: both rebuild the same scanner panel. -->
-  <ID>local.better_liquid_scanner_drops</ID>
-  <Name>Better Liquid Scanner (Drops)</Name>
-  <Author>rikuvunua, local edit</Author>
-  <ModVersion>1.3.0.0</ModVersion>
-  <Description>Better Liquid Scanner plus a droplet icon on every evaporative liquid (counts as liquid: the evaporator removes it and the chem finisher refuses dry recipes when the total exceeds 0.1 mL). German labels added. 1.3: pixel line spectrum (log scale, fixed column per liquid), chlorine 0.7 % and tilapia purity thresholds, temperature strip with boiling/decay/reaction temperatures, compact grouped list.</Description>
+  <ID>zokradonh.fancy-liquid-scanner</ID>
+  <Name>Fancy Liquid Scanner</Name>
+  <Author>zokradonh (based on Better Liquid Scanner by rikuvunua)</Author>
+  <ModVersion>1.4.0.0</ModVersion>
+  <Description>Reworked liquid scanner: pixel line spectrum of every liquid (log scale), chlorine and tilapia purity thresholds, temperature strip with boiling, decay and reaction temperatures, grouped list with pins, droplet marker on evaporative liquids, fish tank forecast and extraction limits. Live changes per second behind each row (fading), calculator memory MS/MR/MC to compare two scans, and a public hook (FancyLiquidScanner.ScannerRecipes.Collect) for other mods to add their own reactions and row hints. German labels.</Description>
   <GameVersions>
     <Version>0.46D</Version>
   </GameVersions>
   <Prerequisites />
   <Assemblies>
-    <Assembly>BetterLiquidScannerDrops.dll</Assembly>
+    <Assembly>FancyLiquidScanner.dll</Assembly>
   </Assemblies>
   <Capabilities />
 </Manifest>

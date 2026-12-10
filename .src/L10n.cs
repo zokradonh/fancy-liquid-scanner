@@ -8,43 +8,32 @@ using UnityEngine.Localization.Settings;
 using UnityEngine.Localization.Tables;
 using UnityEngine.ResourceManagement.AsyncOperations;
 
-namespace BetterLiquidScanner;
+namespace FancyLiquidScanner;
 
 internal static class L10n
 {
-	public const string ModId = "local.better_liquid_scanner_drops";
+	public const string ModId = "zokradonh.fancy-liquid-scanner";
 
 	private static readonly Dictionary<string, string> Labels = new Dictionary<string, string>
 	{
-		["composition_title"] = "成分比例",
 		["empty"] = "无成分数据",
 		["legend_water"] = "液体",
 		["legend_ingredient"] = "有效成分",
 		["legend_other"] = "其他成分",
 		["legend_pollutant"] = "污染物",
-		["order_desc"] = "占比 ↓",
-		["order_original"] = "原顺序",
 		["total_volume"] = "总体积：{0}",
-		["inline_volume"] = "：{0}",
 		["scroll_hint"] = "滚动查看更多成分",
-		["sort_tooltip"] = "切换占比排序与原顺序",
 		["component_tooltip"] = "{0}\n{1}（{2}）",
 		["amount_exact"] = "{0} uL",
 		["pin"] = "置顶",
 		["unpin"] = "取消置顶",
 		["settings_title"] = "设置",
-		["show_bars"] = "显示条形图",
 		["font_size"] = "成分字号",
 		["row_spacing"] = "成分行距",
-		["show_legend"] = "显示色标",
-		["persist_pins"] = "保存置顶成分",
-		["chemical_pins"] = "光谱仪置顶记录",
-		["water_pins"] = "水质仪置顶记录",
 		["fixed_height"] = "固定外壳高度",
 		["shell_height"] = "外壳高度",
 		["mode_fixed"] = "模式：固定",
 		["mode_auto"] = "模式：自适应",
-		["persist_description"] = "重启后保留置顶及顺序",
 		["evap_tooltip"] = "{0}：可蒸发液体\n蒸发器：会蒸发\n精加工机：容器内可蒸发液体总量 > 0.1 mL 时阻止\n当前总量：{1} → {2}",
 		["evap_blocks"] = "阻止",
 		["evap_ok"] = "不阻止",
@@ -53,41 +42,28 @@ internal static class L10n
 
 	private static readonly Dictionary<string, string> EnglishLabels = new Dictionary<string, string>
 	{
-		["composition_title"] = "Composition",
 		["empty"] = "No ingredients",
 		["legend_water"] = "Liquid",
 		["legend_ingredient"] = "Active ingredients",
 		["legend_other"] = "Other ingredients",
 		["legend_pollutant"] = "Pollutants",
-		["order_desc"] = "Most first",
-		["order_original"] = "Original order",
 		["total_volume"] = "Total volume: {0}",
-		["inline_volume"] = ": {0}",
 		["scroll_hint"] = "Scroll for more ingredients",
-		["sort_tooltip"] = "Toggle amount sorting and original order",
 		["component_tooltip"] = "{0}\n{1} ({2})",
 		["amount_exact"] = "{0} uL",
 		["pin"] = "Pin",
 		["unpin"] = "Unpin",
 		["settings_title"] = "Settings",
-		["show_bars"] = "Show bars",
 		["font_size"] = "Ingredient font size",
 		["row_spacing"] = "Row spacing",
-		["show_legend"] = "Show legend",
-		["persist_pins"] = "Save pinned ingredients",
-		["chemical_pins"] = "Chemical scanner pins",
-		["water_pins"] = "Water scanner pins",
 		["fixed_height"] = "Fixed shell height",
 		["shell_height"] = "Shell height",
 		["mode_fixed"] = "Mode: Fixed",
 		["mode_auto"] = "Mode: Auto",
-		["persist_description"] = "Keep pins and order after restart",
 		["evap_tooltip"] = "{0}: evaporative liquid\nEvaporator: evaporates it\nChem finisher: blocked when evaporative liquids in the container total > 0.1 mL\nCurrent total: {1} → {2}",
 		["evap_blocks"] = "BLOCKED",
 		["evap_ok"] = "not blocked",
 		["evap_row_hint"] = "Evaporative / liquid",
-		["show_spectrum"] = "Show spectrum",
-		["slim_casing"] = "Slim casing",
 		["temp_title"] = "Temperature",
 		["temp_boil"] = "{0} boils",
 		["temp_microbe_slow"] = "{0}: -20 %/s",
@@ -115,47 +91,47 @@ internal static class L10n
 		["ex_free"] = "{0} mush left",
 		["ex_over"] = "{0} mush too much",
 		["ex_mush_max"] = "(max {0})",
+		["show_changes"] = "Show changes",
+		["show_changes_tt"] = "Behind each row: how much it changed since the last scan, per second (the scanner rescans once a second)",
+		["slow_change_fade"] = "Fade slowly",
+		["slow_change_fade_tt"] = "On: a change stays readable for 4 s\nOff: it fades out until the next scan",
+		["change_rate"] = "{0}/s",
+		["change_tt"] = "Last scan: {0}/s",
+		["mem_delta"] = "M {0}",
+		["mem_row_tt"] = "Memory: {0} (now {1})",
+		["mem_store_tt"] = "MS: store this composition in the memory\n(compare on at once)",
+		["mem_clear_tt"] = "MC: clear the memory",
+		["mem_empty_tt"] = "MR: memory is empty, store a scan with MS first",
+		["mem_recall_off_tt"] = "MR: compare with the memory\nMemory: {0}, {1}",
+		["mem_recall_on_tt"] = "MR: comparison is ON (click to turn off)\nRows show now minus memory, the spectrum marks the stored share in purple\nMemory: {0}, {1}",
 		["ex_tt"] = "Full yield needs enough alcohol (it is not used up):\nDream/nightmare cap mush: at most 1/5 of the alcohol in the container, 40-49 °C\nCoffee mush: alcohol >= 5x the 15 % processed per second, so at most 4/3 of the alcohol, from 50 °C\nProcessed mush is gone, so you can pour in more over time"
 	};
 
 
 	private static readonly Dictionary<string, string> GermanLabels = new Dictionary<string, string>
 	{
-		["composition_title"] = "Zusammensetzung",
 		["empty"] = "Keine Bestandteile",
 		["legend_water"] = "Flüssigkeit",
 		["legend_ingredient"] = "Wirkstoffe",
 		["legend_other"] = "Sonstige",
 		["legend_pollutant"] = "Schadstoffe",
-		["order_desc"] = "Meiste zuerst",
-		["order_original"] = "Originalreihenfolge",
 		["total_volume"] = "Gesamtvolumen: {0}",
-		["inline_volume"] = ": {0}",
 		["scroll_hint"] = "Scrollen für weitere Bestandteile",
-		["sort_tooltip"] = "Zwischen Mengensortierung und Originalreihenfolge wechseln",
 		["component_tooltip"] = "{0}\n{1} ({2})",
 		["amount_exact"] = "{0} µL",
 		["pin"] = "Anheften",
 		["unpin"] = "Lösen",
 		["settings_title"] = "Einstellungen",
-		["show_bars"] = "Balken anzeigen",
 		["font_size"] = "Schriftgröße Bestandteile",
 		["row_spacing"] = "Zeilenabstand",
-		["show_legend"] = "Legende anzeigen",
-		["persist_pins"] = "Angeheftete speichern",
-		["chemical_pins"] = "Angeheftet (Chemie-Scanner)",
-		["water_pins"] = "Angeheftet (Wasser-Scanner)",
 		["fixed_height"] = "Feste Gehäusehöhe",
 		["shell_height"] = "Gehäusehöhe",
 		["mode_fixed"] = "Modus: Fest",
 		["mode_auto"] = "Modus: Auto",
-		["persist_description"] = "Angeheftete und Reihenfolge nach Neustart behalten",
 		["evap_tooltip"] = "{0}: verdampfbare Flüssigkeit\nVerdampfer: wird verdampft\nKonfektion: blockiert, wenn verdampfbare Flüssigkeiten im Behälter zusammen > 0,1 mL sind\nAktuell gesamt: {1} → {2}",
 		["evap_blocks"] = "BLOCKIERT",
 		["evap_ok"] = "nicht blockiert",
 		["evap_row_hint"] = "Verdampfbar / Flüssigkeit",
-		["show_spectrum"] = "Spektrum anzeigen",
-		["slim_casing"] = "Schlankes Gehäuse",
 		["temp_title"] = "Temperatur",
 		["temp_boil"] = "{0} siedet",
 		["temp_microbe_slow"] = "{0}: -20 %/s",
@@ -183,6 +159,19 @@ internal static class L10n
 		["ex_free"] = "noch {0} Brei",
 		["ex_over"] = "{0} Brei zu viel",
 		["ex_mush_max"] = "(max {0})",
+		["show_changes"] = "Änderungen zeigen",
+		["show_changes_tt"] = "Hinter jeder Zeile: wie viel sich seit dem letzten Scan geändert hat, pro Sekunde (der Scanner misst einmal pro Sekunde)",
+		["slow_change_fade"] = "Langsam ausblenden",
+		["slow_change_fade_tt"] = "An: eine Änderung bleibt 4 s lesbar\nAus: sie blendet bis zum nächsten Scan aus",
+		["change_rate"] = "{0}/s",
+		["change_tt"] = "Letzter Scan: {0}/s",
+		["mem_delta"] = "M {0}",
+		["mem_row_tt"] = "Speicher: {0} (jetzt {1})",
+		["mem_store_tt"] = "MS: diese Zusammensetzung speichern\n(Vergleich wird gleich eingeschaltet)",
+		["mem_clear_tt"] = "MC: Speicher löschen",
+		["mem_empty_tt"] = "MR: Speicher leer, erst mit MS einen Scan speichern",
+		["mem_recall_off_tt"] = "MR: mit dem Speicher vergleichen\nSpeicher: {0}, {1}",
+		["mem_recall_on_tt"] = "MR: Vergleich ist AN (Klick schaltet aus)\nZeilen zeigen jetzt minus Speicher, das Spektrum markiert den gespeicherten Anteil lila\nSpeicher: {0}, {1}",
 		["ex_tt"] = "Voller Ertrag braucht genug Alkohol (wird nicht verbraucht):\nTraum-/Albtraumkappenbrei: höchstens 1/5 des Alkohols im Behälter, 40-49 °C\nKaffeebrei: Alkohol >= 5x die 15 %, die pro Sekunde verarbeitet werden, also höchstens 4/3 des Alkohols, ab 50 °C\nVerarbeiteter Brei ist weg, du kannst also nach und nach nachkippen"
 	};
 
@@ -352,7 +341,7 @@ internal static class L10n
 		if (!(realtimeSinceStartup < nextWarning))
 		{
 			nextWarning = realtimeSinceStartup + 60f;
-			Debug.LogWarning((object)("[BetterLiquidScanner] " + typeof(L10n).Assembly.GetName().Version?.ToString() + " translation deferred; locale=" + locale + "; " + reason));
+			Debug.LogWarning((object)("[FancyLiquidScanner] " + typeof(L10n).Assembly.GetName().Version?.ToString() + " translation deferred; locale=" + locale + "; " + reason));
 		}
 	}
 

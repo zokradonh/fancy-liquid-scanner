@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
 
-namespace BetterLiquidScanner;
+namespace FancyLiquidScanner;
 
 public sealed class ScannerHover : MonoBehaviour, IPointerEnterHandler, IEventSystemHandler, IPointerExitHandler
 {

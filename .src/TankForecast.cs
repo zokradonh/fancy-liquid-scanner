@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace BetterLiquidScanner;
+namespace FancyLiquidScanner;
 
 /// <summary>
 /// Forecast of tonight's fish cleaning for a RAS water tank, mirroring AquacultureHelper.TickTank:

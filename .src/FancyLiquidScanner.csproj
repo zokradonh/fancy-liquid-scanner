@@ -2,10 +2,10 @@
   <!-- Local variant of "Better Liquid Scanner" (Workshop 3831472187, by rikuvunua), decompiled and extended
        with an evaporative-liquid droplet marker.
        Build:  dotnet build -c Release   (from this .src folder)
-       Output: ..\BetterLiquidScannerDrops.dll (mod root, next to manifest.xml) -->
+       Output: ..\FancyLiquidScanner.dll (mod root, next to manifest.xml) -->
   <PropertyGroup>
-    <AssemblyName>BetterLiquidScannerDrops</AssemblyName>
-    <RootNamespace>BetterLiquidScanner</RootNamespace>
+    <AssemblyName>FancyLiquidScanner</AssemblyName>
+    <RootNamespace>FancyLiquidScanner</RootNamespace>
     <TargetFramework>net472</TargetFramework>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>

@@ -3,7 +3,7 @@ using TMPro;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
-namespace BetterLiquidScanner;
+namespace FancyLiquidScanner;
 
 internal sealed class WaterQualityText : IDisposable
 {

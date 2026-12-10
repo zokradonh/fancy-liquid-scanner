@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
 
-namespace BetterLiquidScanner;
+namespace FancyLiquidScanner;
 
 /// <summary>Flat-colour quads in top-left coordinates (x right, "top" down). Pixel-art friendly: no textures, no AA.</summary>
 internal sealed class QuadGraphic : MaskableGraphic
@@ -248,7 +248,10 @@ internal sealed class SpectrumView
 		}
 	}
 
-	internal void Render(CompositionSnapshot snapshot, double? temperature, ICollection<string> pins)
+	/// <summary>Stored memory level (MR on): a short bar across the column at the stored share.</summary>
+	internal static readonly Color MemoryColor = new Color32(214, 140, 224, byte.MaxValue);
+
+	internal void Render(CompositionSnapshot snapshot, double? temperature, ICollection<string> pins, RecipeResult recipes, IReadOnlyDictionary<string, double> memory)
 	{
 		List<Slot> slots = BuildSlots();
 		Dictionary<string, ComponentRow> present = new Dictionary<string, ComponentRow>();
@@ -306,7 +309,7 @@ internal sealed class SpectrumView
 				labelCursor = lx + labelWidth + 6f;
 			}
 		}
-		List<TempEvent> events = BuildEvents(present);
+		List<TempEvent> events = BuildEvents(present, recipes);
 		// Columns.
 		while (hits.Count < slots.Count)
 		{
@@ -337,6 +340,20 @@ internal sealed class SpectrumView
 			}
 			ScannerPanel.TopLeft(hit.Rect, slotX, 0f - PlotTop, slotW, usable + 6f);
 			hit.Tooltip.tooltipText = Tooltip(row, slot, events);
+		}
+		// Memory comparison: the stored share as a bar one pixel row wider than the column on each side.
+		if (memory != null)
+		{
+			for (int i = 0; i < slots.Count; i++)
+			{
+				if (!memory.TryGetValue(slots[i].Id, out double stored) || stored <= 0.0)
+				{
+					continue;
+				}
+				float slotX = x0 + (float)i * slotW;
+				float my = baseline - Mathf.Max(2f, Level(stored, usable));
+				chart.Add(slotX - 1f, my, Mathf.Min(slotW, colW + 2f) + 1f, 2f, MemoryColor);
+			}
 		}
 		// Purity thresholds of the present contaminants (dashed), chlorine part above 0.7 % striped.
 		foreach (Threshold threshold in Thresholds)
@@ -591,7 +608,7 @@ internal sealed class SpectrumView
 	}
 
 	/// <summary>Decay / boiling / reaction temperatures from the game code, only for what is in the container.</summary>
-	private static List<TempEvent> BuildEvents(Dictionary<string, ComponentRow> present)
+	private static List<TempEvent> BuildEvents(Dictionary<string, ComponentRow> present, RecipeResult recipes)
 	{
 		List<TempEvent> list = new List<TempEvent>();
 		bool Has(string id) => present.ContainsKey(id);
@@ -677,6 +694,21 @@ internal sealed class SpectrumView
 		if (Has("methylol") && Has("reducing_agent"))
 		{
 			Range("methylol", 110f, 130f, "rx_reaction", "fanta");
+		}
+		// Reactions other mods added through ScannerRecipes.Collect.
+		if (recipes != null)
+		{
+			foreach (RecipeResult.Reaction reaction in recipes.Reactions)
+			{
+				list.Add(new TempEvent
+				{
+					From = reaction.From,
+					To = reaction.To,
+					Text = reaction.Text,
+					Color = present.TryGetValue(reaction.Subject, out var subject) ? ScannerPanel.KindColor(subject.Kind) : MarkerColor,
+					Subject = reaction.Subject
+				});
+			}
 		}
 		return list;
 	}

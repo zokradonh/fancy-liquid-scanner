@@ -7,7 +7,7 @@ using UnityEngine.Localization.Settings;
 using UnityEngine.Localization.Tables;
 using UnityEngine.ResourceManagement.AsyncOperations;
 
-namespace BetterLiquidScanner;
+namespace FancyLiquidScanner;
 
 internal sealed class ScannerStartup : MonoBehaviour
 {
@@ -53,13 +53,13 @@ internal sealed class ScannerStartup : MonoBehaviour
 			ModEntry.PatchesReady = true;
 			new Harmony("mod." + L10n.ModId).PatchAll(typeof(ModEntry).Assembly);
 			identifier = selectedLocaleAsync.Result.Identifier;
-			Debug.Log((object)("[BetterLiquidScanner] Deferred scanner patches installed; locale=" + identifier.Code));
+			Debug.Log((object)("[FancyLiquidScanner] Deferred scanner patches installed; locale=" + identifier.Code));
 		}
 		catch (Exception ex)
 		{
 			ModEntry.PatchesReady = false;
 			new Harmony("mod." + L10n.ModId).UnpatchAll("mod." + L10n.ModId);
-			Debug.LogError((object)("[BetterLiquidScanner] Scanner startup stopped: " + ex));
+			Debug.LogError((object)("[FancyLiquidScanner] Scanner startup stopped: " + ex));
 		}
 		Object.Destroy(this.gameObject);
 	}

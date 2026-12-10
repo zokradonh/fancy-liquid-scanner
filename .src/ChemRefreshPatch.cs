@@ -1,6 +1,6 @@
 using HarmonyLib;
 
-namespace BetterLiquidScanner;
+namespace FancyLiquidScanner;
 
 [HarmonyPatch(typeof(ChemScannerUIManager), "RefreshUI")]
 internal static class ChemRefreshPatch

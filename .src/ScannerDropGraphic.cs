@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace BetterLiquidScanner;
+namespace FancyLiquidScanner;
 
 /// <summary>
 /// Small pixel-art droplet marking an evaporative liquid (Liquid.isEvaporative) in a scanner row.

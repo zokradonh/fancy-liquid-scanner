@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace BetterLiquidScanner;
+namespace FancyLiquidScanner;
 
 /// <summary>
 /// How much mush the alcohol in a container can take at full extraction yield (ChemicalHelper):

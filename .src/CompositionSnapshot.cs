@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace BetterLiquidScanner;
+namespace FancyLiquidScanner;
 
 internal sealed class CompositionSnapshot
 {
