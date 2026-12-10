@@ -15,8 +15,8 @@ Other mods can add their own reactions and row hints through the public hook [i]
 
 [h2]Notes[/h2]
 [list]
-[*]Labels are in German.
-[*]Do [b]not[/b] enable together with the original Better Liquid Scanner: both rebuild the same scanner panel.
+[*]Supported languages: English, German, Simplified Chinese.
+[*][b]Not compatible[/b] with other mods that change the liquid scanner (such as the original Better Liquid Scanner): they rebuild the same scanner panel.
 [/list]
 
 Based on [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3831472187]Better Liquid Scanner[/url] by rikuvunua.
