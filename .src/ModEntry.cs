@@ -25,33 +25,10 @@ public sealed class ModEntry : IMod
 
 	public void Init(ModManifest manifest)
 	{
-		MigrateSettings();
 		bootstrap = new GameObject("FancyLiquidScanner.Startup");
 		Object.DontDestroyOnLoad(bootstrap);
 		bootstrap.AddComponent<ScannerStartup>();
 		Debug.Log((object)"[FancyLiquidScanner] Initialized (based on Better Liquid Scanner 1.2.2 by rikuvunua)");
-	}
-
-	/// <summary>The mod was "Better Liquid Scanner (Drops)" with ID local.better_liquid_scanner_drops: take its
-	/// settings file over once, as long as the new one does not exist. Runs before any setting is defined.</summary>
-	private static void MigrateSettings()
-	{
-		try
-		{
-			string oldFile = System.IO.Path.Combine(ModConfig.RootFolder, "local.better_liquid_scanner_drops.json");
-			string newFile = System.IO.Path.Combine(ModConfig.RootFolder, L10n.ModId + ".json");
-			if (System.IO.File.Exists(oldFile) && !System.IO.File.Exists(newFile))
-			{
-				System.IO.File.Copy(oldFile, newFile);
-				Debug.Log("[FancyLiquidScanner] Settings taken over from Better Liquid Scanner (Drops).");
-			}
-			// Pins were string settings until 1.4; they now live in their own file.
-			PinStore.MigrateFrom(newFile);
-		}
-		catch (Exception exception)
-		{
-			Debug.LogWarning("[FancyLiquidScanner] Could not take over the old settings: " + exception.Message);
-		}
 	}
 
 	public void OnEnable()

@@ -1,15 +1,14 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
-using System.Text.RegularExpressions;
 using UnityEngine;
 
 namespace FancyLiquidScanner;
 
 /// <summary>
-/// Pinned liquids, one list per scanner, kept in their own small file next to the mod's settings
-/// (ModConfigs/&lt;mod id&gt;.pins.txt). They used to be string settings, which the game's mod menu showed
-/// as editable text fields.
+/// Pinned liquids, one list per scanner, kept in Unity's PlayerPrefs under a key namespaced by the mod id
+/// (&lt;mod id&gt;.pins.&lt;scanner&gt;). They used to be string settings, which the game's mod menu showed as
+/// editable text fields, and in 1.4.0 a file of their own, which needed the "files" capability.
+/// PlayerPrefs keeps them out of the mod menu without touching the file system.
 /// </summary>
 internal static class PinStore
 {
@@ -17,80 +16,31 @@ internal static class PinStore
 
 	internal const string Water = "water";
 
-	private static Dictionary<string, List<string>> lists;
-
-	private static string FilePath => Path.Combine(ModConfig.RootFolder, L10n.ModId + ".pins.txt");
+	private static string Key(string scanner) => L10n.ModId + ".pins." + scanner;
 
 	internal static List<string> Load(string scanner)
 	{
-		EnsureLoaded();
-		return lists.TryGetValue(scanner, out var list) ? new List<string>(list) : new List<string>();
-	}
-
-	internal static void Save(string scanner, List<string> pins)
-	{
-		EnsureLoaded();
-		lists[scanner] = new List<string>(pins);
-		Write();
-	}
-
-	/// <summary>Once, before the settings are loaded: take the pins out of the old settings file.</summary>
-	internal static void MigrateFrom(string settingsFile)
-	{
 		try
 		{
-			if (File.Exists(FilePath) || !File.Exists(settingsFile))
-			{
-				return;
-			}
-			string json = File.ReadAllText(settingsFile);
-			lists = new Dictionary<string, List<string>>
-			{
-				[Chemical] = Parse(Find(json, "chemical_pins")),
-				[Water] = Parse(Find(json, "water_pins"))
-			};
-			if (lists[Chemical].Count + lists[Water].Count > 0)
-			{
-				Write();
-			}
-		}
-		catch (Exception exception)
-		{
-			Debug.LogWarning("[FancyLiquidScanner] Could not take over the old pins: " + exception.Message);
-		}
-	}
-
-	private static string Find(string json, string key)
-	{
-		Match match = Regex.Match(json, "\"" + key + "\"\\s*:\\s*\"([^\"]*)\"");
-		return match.Success ? match.Groups[1].Value : string.Empty;
-	}
-
-	private static void EnsureLoaded()
-	{
-		if (lists != null)
-		{
-			return;
-		}
-		lists = new Dictionary<string, List<string>>();
-		try
-		{
-			if (!File.Exists(FilePath))
-			{
-				return;
-			}
-			foreach (string line in File.ReadAllLines(FilePath))
-			{
-				int eq = line.IndexOf('=');
-				if (eq > 0)
-				{
-					lists[line.Substring(0, eq).Trim()] = Parse(line.Substring(eq + 1));
-				}
-			}
+			return Parse(PlayerPrefs.GetString(Key(scanner), string.Empty));
 		}
 		catch (Exception exception)
 		{
 			Debug.LogWarning("[FancyLiquidScanner] Could not read pins: " + exception.Message);
+			return new List<string>();
+		}
+	}
+
+	internal static void Save(string scanner, List<string> pins)
+	{
+		try
+		{
+			PlayerPrefs.SetString(Key(scanner), string.Join("|", pins.ConvertAll(Uri.EscapeDataString)));
+			PlayerPrefs.Save();
+		}
+		catch (Exception exception)
+		{
+			Debug.LogWarning("[FancyLiquidScanner] Could not save pins: " + exception.Message);
 		}
 	}
 
@@ -109,23 +59,5 @@ internal static class PinStore
 			}
 		}
 		return result;
-	}
-
-	private static void Write()
-	{
-		try
-		{
-			System.IO.Directory.CreateDirectory(ModConfig.RootFolder);
-			List<string> lines = new List<string>();
-			foreach (KeyValuePair<string, List<string>> pair in lists)
-			{
-				lines.Add(pair.Key + "=" + string.Join("|", pair.Value.ConvertAll(Uri.EscapeDataString)));
-			}
-			File.WriteAllLines(FilePath, lines);
-		}
-		catch (Exception exception)
-		{
-			Debug.LogWarning("[FancyLiquidScanner] Could not save pins: " + exception.Message);
-		}
 	}
 }
