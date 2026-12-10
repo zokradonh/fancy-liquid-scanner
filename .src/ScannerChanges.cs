@@ -7,7 +7,9 @@ namespace FancyLiquidScanner;
 /// <summary>
 /// Live changes between two scans of the same container: "+12.00 mL/s" behind a row, fading out.
 /// The game rescans an open scanner once per second (ChemScannerUIManager.CallFunctionWhileCondition),
-/// so the rate is the difference to the previous scan divided by the game time in between.
+/// so the rate is what the reactions changed since the previous scan divided by the game time in between.
+/// Only reactions count (heat, boiling, reagents meeting; see <see cref="ReactionLog"/>): pouring a full
+/// bottle in or out would otherwise show as a huge one-scan spike.
 /// </summary>
 internal sealed class ChangeTracker
 {
@@ -26,8 +28,6 @@ internal sealed class ChangeTracker
 	private GameItem item;
 
 	private CompositionSnapshot lastSnapshot;
-
-	private Dictionary<string, long> baseline = new Dictionary<string, long>();
 
 	private float baselineTime;
 
@@ -56,12 +56,12 @@ internal sealed class ChangeTracker
 			return;
 		}
 		float now = Time.time;
-		Dictionary<string, long> amounts = Amounts(snapshot);
 		if (scanned != item || scanned == null)
 		{
+			ReactionLog.Unwatch(item);
 			item = scanned;
+			ReactionLog.Watch(item);
 			lastSnapshot = snapshot;
-			baseline = amounts;
 			baselineTime = now;
 			changes.Clear();
 			return;
@@ -73,23 +73,18 @@ internal sealed class ChangeTracker
 			return;
 		}
 		lastSnapshot = snapshot;
-		HashSet<string> ids = new HashSet<string>(baseline.Keys);
-		ids.UnionWith(amounts.Keys);
-		foreach (string id in ids)
+		foreach (KeyValuePair<string, long> pair in ReactionLog.Take(item))
 		{
-			baseline.TryGetValue(id, out long before);
-			amounts.TryGetValue(id, out long after);
-			if (after != before)
+			if (pair.Value != 0)
 			{
-				changes[id] = new Change
+				changes[pair.Key] = new Change
 				{
-					RatePerSecond = (after - before) / (double)dt,
+					RatePerSecond = pair.Value / (double)dt,
 					At = now,
 					Duration = slowFade ? SlowFade : Mathf.Clamp(dt, 0.5f, 3f)
 				};
 			}
 		}
-		baseline = amounts;
 		baselineTime = now;
 	}
 
