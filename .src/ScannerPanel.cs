@@ -1937,6 +1937,9 @@ internal sealed class ScannerPanel : IDisposable
 	/// </summary>
 	private void PrepareRowTexts(RowView row, ComponentRow data)
 	{
+		// UpdateDelta fades every live row by its id: a row created for a component the reaction just made
+		// must not reach it with a null id (or a reused row with the previous scan's id).
+		row.Identifier = data.Identifier;
 		row.Name.text = data.Name;
 		row.Name.fontSize = FontSize;
 		row.Name.enableAutoSizing = true;
