@@ -6,8 +6,8 @@ namespace FancyLiquidScanner;
 /// How much mush the alcohol in a container can take at full extraction yield (ChemicalHelper):
 /// - Dream cap / nightmare cap mush (HandleDreamCapMushReaction): ratio = alcohol / mush IN THE CONTAINER,
 ///   full 50 % yield at ratio >= 5  ->  mush <= alcohol / 5.
-/// - Coffee mush with alcohol (HandleCoffeeBeanExtractionSolvent): ratio = alcohol / (15 % of the mush,
-///   the part processed this second), full 75 % yield at ratio >= 5  ->  mush <= alcohol / 0.75.
+/// - Coffee mush with alcohol (HandleCoffeeBeanExtractionSolvent): ratio = alcohol / (15 % of the mush;
+///   20 % is processed per second since game 1.0), full 75 % yield at ratio >= 5  ->  mush <= alcohol / 0.75.
 /// Alcohol is not used up, and processed mush is gone, so pouring mush in bit by bit is fine as long as
 /// the mush currently in the container stays below the limit.
 /// </summary>

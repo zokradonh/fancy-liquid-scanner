@@ -70,6 +70,11 @@ internal sealed class ComponentRow
 		case "dream_cap_mush":
 		case "nomore":
 		case "synaprest":
+		case "saltpeter":
+		case "sulfur":
+		case "char":
+		case "black_powder":
+		case "catalytic_culture":
 			return ComponentKind.Ingredient;
 		default:
 			return ComponentKind.Other;

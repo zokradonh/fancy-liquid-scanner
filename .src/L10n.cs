@@ -54,6 +54,9 @@ internal static class L10n
 		["rx_full"] = "完全产出",
 		["rx_yield"] = "产出 {0}（最高 {1}）",
 		["rx_decay"] = "{0} 分解",
+		["rx_char"] = "炭化：{0}（需干燥）",
+		["temp_ash"] = "{0} 燃烧 -> 矿物质",
+		["rx_any_temp"] = "任何温度",
 		["rx_tt_columns"] = "列：接下来 1 秒的变化 · 反应结束前的总变化",
 		["rx_tt_solvent"] = "需要（不消耗）：{0} {1}",
 		["rx_tt_constant"] = "按游戏公式逐秒精确计算，前提是温度保持不变。冷却或加热会改变结果。",
@@ -86,7 +89,7 @@ internal static class L10n
 		["mem_empty_tt"] = "MR：记忆为空，请先用 MS 存储一次扫描",
 		["mem_recall_off_tt"] = "MR：与记忆对比\n记忆：{0}，{1}",
 		["mem_recall_on_tt"] = "MR：对比已开启（点击关闭）\n各行显示当前减去记忆，光谱以紫色标出已存储的部分\n记忆：{0}，{1}",
-		["ex_tt"] = "完全产出需要足够的酒精（酒精不会被消耗）：\n梦帽菇糊/梦魇帽菇糊：最多为容器内酒精的 1/5，40-49 °C\n咖啡豆糊：酒精 >= 每秒处理的 15 % 的 5 倍，即最多为酒精的 4/3，50 °C 起\n已处理的糊会消失，因此可以陆续倒入更多"
+		["ex_tt"] = "完全产出需要足够的酒精（酒精不会被消耗）：\n梦帽菇糊/梦魇帽菇糊：最多为容器内酒精的 1/5，40-49 °C\n咖啡豆糊：酒精 >= 糊量 15 % 的 5 倍（每秒处理 20 %），即最多为酒精的 4/3，50 °C 起\n已处理的糊会消失，因此可以陆续倒入更多"
 	};
 
 	private static readonly Dictionary<string, string> EnglishLabels = new Dictionary<string, string>
@@ -129,6 +132,9 @@ internal static class L10n
 		["rx_full"] = "full yield",
 		["rx_yield"] = "yield {0} of {1}",
 		["rx_decay"] = "{0} decays",
+		["rx_char"] = "Charring: {0} (dry only)",
+		["temp_ash"] = "{0} burns -> mineral",
+		["rx_any_temp"] = "any temperature",
 		["rx_tt_columns"] = "Columns: change in the coming second · change until the reaction stops",
 		["rx_tt_solvent"] = "Needs (not used up): {0} {1}",
 		["rx_tt_constant"] = "Exact, second by second with the game's formulas, as long as the temperature stays where it is. Cooling down or heating changes the result.",
@@ -161,7 +167,7 @@ internal static class L10n
 		["mem_empty_tt"] = "MR: memory is empty, store a scan with MS first",
 		["mem_recall_off_tt"] = "MR: compare with the memory\nMemory: {0}, {1}",
 		["mem_recall_on_tt"] = "MR: comparison is ON (click to turn off)\nRows show now minus memory, the spectrum marks the stored share in purple\nMemory: {0}, {1}",
-		["ex_tt"] = "Full yield needs enough alcohol (it is not used up):\nDream/nightmare cap mush: at most 1/5 of the alcohol in the container, 40-49 °C\nCoffee mush: alcohol >= 5x the 15 % processed per second, so at most 4/3 of the alcohol, from 50 °C\nProcessed mush is gone, so you can pour in more over time"
+		["ex_tt"] = "Full yield needs enough alcohol (it is not used up):\nDream/nightmare cap mush: at most 1/5 of the alcohol in the container, 40-49 °C\nCoffee mush: alcohol >= 5x 15 % of the mush (20 % is processed per second), so at most 4/3 of the alcohol, from 50 °C\nProcessed mush is gone, so you can pour in more over time"
 	};
 
 
@@ -205,6 +211,9 @@ internal static class L10n
 		["rx_full"] = "voller Ertrag",
 		["rx_yield"] = "Ertrag {0} von {1}",
 		["rx_decay"] = "{0} zerfällt",
+		["rx_char"] = "Verkohlen: {0} (nur trocken)",
+		["temp_ash"] = "{0} verascht -> Mineral",
+		["rx_any_temp"] = "jede Temperatur",
 		["rx_tt_columns"] = "Spalten: Änderung in der nächsten Sekunde · Änderung bis die Reaktion endet",
 		["rx_tt_solvent"] = "Braucht (wird nicht verbraucht): {0} {1}",
 		["rx_tt_constant"] = "Exakt Sekunde für Sekunde mit den Formeln des Spiels gerechnet, solange die Temperatur bleibt. Abkühlen oder Erhitzen ändert das Ergebnis.",
@@ -237,7 +246,7 @@ internal static class L10n
 		["mem_empty_tt"] = "MR: Speicher leer, erst mit MS einen Scan speichern",
 		["mem_recall_off_tt"] = "MR: mit dem Speicher vergleichen\nSpeicher: {0}, {1}",
 		["mem_recall_on_tt"] = "MR: Vergleich ist AN (Klick schaltet aus)\nZeilen zeigen jetzt minus Speicher, das Spektrum markiert den gespeicherten Anteil lila\nSpeicher: {0}, {1}",
-		["ex_tt"] = "Voller Ertrag braucht genug Alkohol (wird nicht verbraucht):\nTraum-/Albtraumkappenbrei: höchstens 1/5 des Alkohols im Behälter, 40-49 °C\nKaffeebrei: Alkohol >= 5x die 15 %, die pro Sekunde verarbeitet werden, also höchstens 4/3 des Alkohols, ab 50 °C\nVerarbeiteter Brei ist weg, du kannst also nach und nach nachkippen"
+		["ex_tt"] = "Voller Ertrag braucht genug Alkohol (wird nicht verbraucht):\nTraum-/Albtraumkappenbrei: höchstens 1/5 des Alkohols im Behälter, 40-49 °C\nKaffeebrei: Alkohol >= 5x 15 % des Breis (pro Sekunde werden 20 % verarbeitet), also höchstens 4/3 des Alkohols, ab 50 °C\nVerarbeiteter Brei ist weg, du kannst also nach und nach nachkippen"
 	};
 
 	// Game terms follow the game's own string tables (Mechanic/Item/UI) for each language.
@@ -281,6 +290,9 @@ internal static class L10n
 		["rx_full"] = "rendement complet",
 		["rx_yield"] = "rendement {0} sur {1}",
 		["rx_decay"] = "{0} se dégrade",
+		["rx_char"] = "Carbonisation : {0} (à sec)",
+		["temp_ash"] = "{0} brûle -> minéral",
+		["rx_any_temp"] = "toute température",
 		["rx_tt_columns"] = "Colonnes : variation dans la seconde à venir · variation jusqu'à la fin de la réaction",
 		["rx_tt_solvent"] = "Nécessite (non consommé) : {0} {1}",
 		["rx_tt_constant"] = "Calcul exact, seconde par seconde, avec les formules du jeu, tant que la température ne change pas. Refroidir ou chauffer change le résultat.",
@@ -313,7 +325,7 @@ internal static class L10n
 		["mem_empty_tt"] = "MR : mémoire vide, mémorisez d'abord un scan avec MS",
 		["mem_recall_off_tt"] = "MR : comparer avec la mémoire\nMémoire : {0}, {1}",
 		["mem_recall_on_tt"] = "MR : comparaison ACTIVÉE (clic pour désactiver)\nLes lignes montrent actuel moins mémoire, le spectre marque la part mémorisée en violet\nMémoire : {0}, {1}",
-		["ex_tt"] = "Le rendement complet exige assez d'alcool (il n'est pas consommé) :\nBouillie onirique/cauchemardesque : au plus 1/5 de l'alcool du récipient, 40-49 °C\nBouillie de grains de café : alcool >= 5x les 15 % traités par seconde, donc au plus 4/3 de l'alcool, dès 50 °C\nLa bouillie traitée disparaît, vous pouvez donc en verser plus au fur et à mesure"
+		["ex_tt"] = "Le rendement complet exige assez d'alcool (il n'est pas consommé) :\nBouillie onirique/cauchemardesque : au plus 1/5 de l'alcool du récipient, 40-49 °C\nBouillie de grains de café : alcool >= 5x 15 % de la bouillie (20 % traités par seconde), donc au plus 4/3 de l'alcool, dès 50 °C\nLa bouillie traitée disparaît, vous pouvez donc en verser plus au fur et à mesure"
 	};
 
 	private static readonly Dictionary<string, string> SpanishLabels = new Dictionary<string, string>
@@ -356,6 +368,9 @@ internal static class L10n
 		["rx_full"] = "rendimiento completo",
 		["rx_yield"] = "rendimiento {0} de {1}",
 		["rx_decay"] = "{0} se degrada",
+		["rx_char"] = "Carbonización: {0} (solo en seco)",
+		["temp_ash"] = "{0} se quema -> mineral",
+		["rx_any_temp"] = "cualquier temperatura",
 		["rx_tt_columns"] = "Columnas: cambio en el próximo segundo · cambio hasta que termine la reacción",
 		["rx_tt_solvent"] = "Necesita (no se consume): {0} {1}",
 		["rx_tt_constant"] = "Exacto, segundo a segundo con las fórmulas del juego, mientras la temperatura no cambie. Enfriar o calentar cambia el resultado.",
@@ -388,7 +403,7 @@ internal static class L10n
 		["mem_empty_tt"] = "MR: memoria vacía, guarda primero un escaneo con MS",
 		["mem_recall_off_tt"] = "MR: comparar con la memoria\nMemoria: {0}, {1}",
 		["mem_recall_on_tt"] = "MR: comparación ACTIVADA (clic para desactivar)\nLas filas muestran ahora menos memoria, el espectro marca en morado la parte guardada\nMemoria: {0}, {1}",
-		["ex_tt"] = "El rendimiento completo necesita suficiente alcohol (no se consume):\nPasta de amanita onírica/sombría: como mucho 1/5 del alcohol del recipiente, 40-49 °C\nPasta de granos de café: alcohol >= 5 veces el 15 % procesado por segundo, o sea como mucho 4/3 del alcohol, desde 50 °C\nLa pasta procesada desaparece, así que puedes ir añadiendo más"
+		["ex_tt"] = "El rendimiento completo necesita suficiente alcohol (no se consume):\nPasta de amanita onírica/sombría: como mucho 1/5 del alcohol del recipiente, 40-49 °C\nPasta de granos de café: alcohol >= 5 veces el 15 % de la pasta (se procesa el 20 % por segundo), o sea como mucho 4/3 del alcohol, desde 50 °C\nLa pasta procesada desaparece, así que puedes ir añadiendo más"
 	};
 
 	private static readonly Dictionary<string, string> PolishLabels = new Dictionary<string, string>
@@ -431,6 +446,9 @@ internal static class L10n
 		["rx_full"] = "pełna wydajność",
 		["rx_yield"] = "wydajność {0} z {1}",
 		["rx_decay"] = "{0} rozkłada się",
+		["rx_char"] = "Zwęglanie: {0} (tylko na sucho)",
+		["temp_ash"] = "{0} spala się -> minerał",
+		["rx_any_temp"] = "dowolna temperatura",
 		["rx_tt_columns"] = "Kolumny: zmiana w najbliższej sekundzie · zmiana do końca reakcji",
 		["rx_tt_solvent"] = "Wymaga (nie zużywa się): {0} {1}",
 		["rx_tt_constant"] = "Dokładnie, sekunda po sekundzie według wzorów z gry, o ile temperatura się nie zmieni. Chłodzenie lub grzanie zmienia wynik.",
@@ -463,7 +481,7 @@ internal static class L10n
 		["mem_empty_tt"] = "MR: pamięć pusta, najpierw zapisz skan przez MS",
 		["mem_recall_off_tt"] = "MR: porównaj z pamięcią\nPamięć: {0}, {1}",
 		["mem_recall_on_tt"] = "MR: porównanie WŁĄCZONE (kliknij, by wyłączyć)\nWiersze pokazują teraz minus pamięć, widmo zaznacza zapisaną część na fioletowo\nPamięć: {0}, {1}",
-		["ex_tt"] = "Pełna wydajność wymaga dość alkoholu (nie zużywa się):\nPapka ze snówki/koszmarówki: najwyżej 1/5 alkoholu w pojemniku, 40-49 °C\nPapka z ziaren kawy: alkohol >= 5x 15 % przetwarzane na sekundę, czyli najwyżej 4/3 alkoholu, od 50 °C\nPrzetworzona papka znika, więc można stopniowo dolewać"
+		["ex_tt"] = "Pełna wydajność wymaga dość alkoholu (nie zużywa się):\nPapka ze snówki/koszmarówki: najwyżej 1/5 alkoholu w pojemniku, 40-49 °C\nPapka z ziaren kawy: alkohol >= 5x 15 % papki (na sekundę przetwarzane jest 20 %), czyli najwyżej 4/3 alkoholu, od 50 °C\nPrzetworzona papka znika, więc można stopniowo dolewać"
 	};
 
 	private static readonly Dictionary<string, string> RussianLabels = new Dictionary<string, string>
@@ -506,6 +524,9 @@ internal static class L10n
 		["rx_full"] = "полный выход",
 		["rx_yield"] = "выход {0} из {1}",
 		["rx_decay"] = "{0} разлагается",
+		["rx_char"] = "Обугливание: {0} (только сухое)",
+		["temp_ash"] = "{0} сгорает -> минерал",
+		["rx_any_temp"] = "любая температура",
 		["rx_tt_columns"] = "Столбцы: изменение за следующую секунду · изменение до конца реакции",
 		["rx_tt_solvent"] = "Нужно (не расходуется): {0} {1}",
 		["rx_tt_constant"] = "Точный расчёт секунда за секундой по формулам игры, пока температура не меняется. Охлаждение или нагрев меняют результат.",
@@ -538,7 +559,7 @@ internal static class L10n
 		["mem_empty_tt"] = "MR: память пуста, сначала сохраните скан через MS",
 		["mem_recall_off_tt"] = "MR: сравнить с памятью\nПамять: {0}, {1}",
 		["mem_recall_on_tt"] = "MR: сравнение ВКЛЮЧЕНО (щелчок выключает)\nСтроки показывают «сейчас минус память», спектр отмечает сохранённую часть фиолетовым\nПамять: {0}, {1}",
-		["ex_tt"] = "Для полного выхода нужно достаточно алкоголя (он не расходуется):\nПаста из сонников/кошмарников: не больше 1/5 алкоголя в контейнере, 40-49 °C\nПаста из кофейных зёрен: алкоголь >= 5x от 15 %, перерабатываемых в секунду, то есть не больше 4/3 алкоголя, от 50 °C\nПереработанная паста исчезает, так что можно постепенно подливать ещё"
+		["ex_tt"] = "Для полного выхода нужно достаточно алкоголя (он не расходуется):\nПаста из сонников/кошмарников: не больше 1/5 алкоголя в контейнере, 40-49 °C\nПаста из кофейных зёрен: алкоголь >= 5x от 15 % пасты (в секунду перерабатывается 20 %), то есть не больше 4/3 алкоголя, от 50 °C\nПереработанная паста исчезает, так что можно постепенно подливать ещё"
 	};
 
 	private static readonly Dictionary<string, string> JapaneseLabels = new Dictionary<string, string>
@@ -581,6 +602,9 @@ internal static class L10n
 		["rx_full"] = "最大収量",
 		["rx_yield"] = "収量 {0}（最大 {1}）",
 		["rx_decay"] = "{0} 分解",
+		["rx_char"] = "炭化：{0}（乾燥時のみ）",
+		["temp_ash"] = "{0} 燃焼 -> ミネラル",
+		["rx_any_temp"] = "温度を問わない",
 		["rx_tt_columns"] = "列：次の 1 秒の変化 · 反応終了までの変化",
 		["rx_tt_solvent"] = "必要（消費されない）：{0} {1}",
 		["rx_tt_constant"] = "温度が変わらない限り、ゲームの計算式で 1 秒ごとに正確に計算。冷却や加熱で結果が変わる。",
@@ -613,7 +637,7 @@ internal static class L10n
 		["mem_empty_tt"] = "MR：メモリーが空です。先に MS でスキャンを保存してください",
 		["mem_recall_off_tt"] = "MR：メモリーと比較\nメモリー：{0}、{1}",
 		["mem_recall_on_tt"] = "MR：比較オン（クリックでオフ）\n各行は現在からメモリーを引いた値、スペクトルは保存分を紫で表示\nメモリー：{0}、{1}",
-		["ex_tt"] = "最大収量には十分なアルコールが必要（消費されない）：\nつぶしたドリーム/ナイトメアキノコ：容器内のアルコールの 1/5 まで、40-49 °C\nつぶしたコーヒー豆：アルコール >= 1 秒に処理される 15 % の 5 倍、つまりアルコールの 4/3 まで、50 °C 以上\n処理された分は消えるので、少しずつ追加できる"
+		["ex_tt"] = "最大収量には十分なアルコールが必要（消費されない）：\nつぶしたドリーム/ナイトメアキノコ：容器内のアルコールの 1/5 まで、40-49 °C\nつぶしたコーヒー豆：アルコール >= つぶした豆の 15 % の 5 倍（1 秒に 20 % を処理）、つまりアルコールの 4/3 まで、50 °C 以上\n処理された分は消えるので、少しずつ追加できる"
 	};
 
 	private static readonly Dictionary<string, Dictionary<string, string>> LabelsByLanguage = new Dictionary<string, Dictionary<string, string>>

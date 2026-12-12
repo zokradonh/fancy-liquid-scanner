@@ -152,7 +152,9 @@ internal sealed class ReactionForecast
 		};
 	}
 
-	private static Step CoffeeExtraction(string solvent, double minTemp, double processShare, double maxYield)
+	/// <summary>Coffee extraction: <paramref name="processShare"/> of the mush is processed per second (0.2 since
+	/// game 1.0), the yield compares the solvent with a smaller slice of the mush (<paramref name="ratioShare"/>).</summary>
+	private static Step CoffeeExtraction(string solvent, double minTemp, double processShare, double ratioShare, double maxYield)
 	{
 		return delegate(Dictionary<string, long> a, double temp, Dictionary<string, long> d)
 		{
@@ -163,7 +165,7 @@ internal sealed class ReactionForecast
 				return false;
 			}
 			long process = Math.Max(1L, (long)Math.Round(mushPart * processShare));
-			double ratio = solventPart / (double)process;
+			double ratio = solventPart / (double)Math.Max(1L, (long)Math.Round(mushPart * ratioShare));
 			double share = (ratio < 5.0) ? Math.Max(0.0, maxYield * (ratio / 5.0)) : maxYield;
 			long extractAmount = (long)Math.Round(process * share);
 			Add(a, d, "coffee_mush", -process);
@@ -243,6 +245,126 @@ internal sealed class ReactionForecast
 		return true;
 	}
 
+	private static readonly string[] Charrable = { "plant_matter", "starch", "sugar" };
+
+	/// <summary>WaterHelper.IsWet: the evaporative liquids (water, alcohol, lipobond) together above 100 uL.</summary>
+	private static bool IsWet(Dictionary<string, long> a)
+	{
+		long sum = 0;
+		foreach (KeyValuePair<string, long> pair in a)
+		{
+			if (pair.Value > 0 && ComponentRow.IsEvaporative(pair.Key))
+			{
+				sum += pair.Value;
+			}
+		}
+		return sum > 100;
+	}
+
+	/// <summary>HandleCharringReaction: plant matter, starch and sugar char at >= 130 °C in a dry container,
+	/// 20 % per second each (at least 0.1 mL); half of it becomes char, the rest is gone.</summary>
+	private static bool Charring(Dictionary<string, long> a, double temp, Dictionary<string, long> d)
+	{
+		if (temp < 130.0 || IsWet(a))
+		{
+			return false;
+		}
+		bool any = false;
+		long charProduced = 0;
+		foreach (string id in Charrable)
+		{
+			long part = Get(a, id);
+			if (part <= 0)
+			{
+				continue;
+			}
+			any = true;
+			long burn = (long)Math.Round(part * 0.2);
+			burn = Math.Min(Math.Max(burn, Math.Min(part, 100L)), part);
+			charProduced += (long)Math.Round(burn * 0.5);
+			Add(a, d, id, -burn);
+		}
+		if (!any)
+		{
+			return false;
+		}
+		Add(a, d, "char", charProduced);
+		return true;
+	}
+
+	/// <summary>HandleCharAshing: above 150 °C (dry) char burns, 0.5 %/s at 160 °C, a quarter becomes mineral.</summary>
+	private static bool CharAshing(Dictionary<string, long> a, double temp, Dictionary<string, long> d)
+	{
+		long charPart = Get(a, "char");
+		if (temp <= 150.0 || charPart <= 0 || IsWet(a))
+		{
+			return false;
+		}
+		double factor = Math.Min(1.0, (temp - 150.0) / 10.0);
+		long burn = (long)Math.Round(charPart * 0.005 * factor);
+		if (burn <= 0)
+		{
+			return false;
+		}
+		Add(a, d, "char", -burn);
+		Add(a, d, "mineral", (long)Math.Round(burn * 0.25));
+		return true;
+	}
+
+	/// <summary>HandleSaltpeterReaction: 20-40 °C, organic waste + mineral with catalytic culture (not used up).
+	/// 4 waste + 0.1 mineral -> 1 saltpeter + 3 debris; full speed (20 %/s) at culture >= 1/20 of the waste.</summary>
+	private static bool Saltpeter(Dictionary<string, long> a, double temp, Dictionary<string, long> d)
+	{
+		long culture = Get(a, "catalytic_culture");
+		long waste = Get(a, "organic_waste");
+		long mineral = Get(a, "mineral");
+		if (culture <= 0 || temp < 20.0 || temp > 40.0 || waste <= 0 || mineral <= 0)
+		{
+			return false;
+		}
+		double speed = Math.Min(1.0, culture * 20.0 / waste);
+		long react = (long)Math.Round(waste * 0.2 * speed);
+		react = Math.Max(react, Math.Min(waste, (long)(10.0 * speed)));
+		long byMineral = (long)Math.Floor(mineral * 10 / 0.25);
+		react = Math.Min(react, Math.Min(waste, byMineral));
+		if (react <= 0)
+		{
+			return false;
+		}
+		long saltpeter = (long)Math.Round(react * 0.25);
+		long mineralUsed = Math.Min(mineral, (long)Math.Round(saltpeter / 10.0, MidpointRounding.AwayFromZero));
+		Add(a, d, "organic_waste", -react);
+		Add(a, d, "mineral", -mineralUsed);
+		Add(a, d, "saltpeter", saltpeter);
+		Add(a, d, "debris", react - saltpeter);
+		return true;
+	}
+
+	/// <summary>HandleBlackPowderReaction: saltpeter, char and sulfur 15 : 3 : 2 at any temperature,
+	/// 20 % of the possible batches per second (at least 50 batches = 1 mL); the volume stays the same.</summary>
+	private static bool BlackPowder(Dictionary<string, long> a, double temp, Dictionary<string, long> d)
+	{
+		long saltpeter = Get(a, "saltpeter");
+		long charPart = Get(a, "char");
+		long sulfur = Get(a, "sulfur");
+		if (saltpeter <= 0 || charPart <= 0 || sulfur <= 0)
+		{
+			return false;
+		}
+		long batches = Math.Min(saltpeter / 15, Math.Min(charPart / 3, sulfur / 2));
+		if (batches <= 0)
+		{
+			return false;
+		}
+		long react = (long)Math.Round(batches * 0.2);
+		react = Math.Min(Math.Max(react, Math.Min(batches, 50L)), batches);
+		Add(a, d, "saltpeter", -react * 15);
+		Add(a, d, "char", -react * 3);
+		Add(a, d, "sulfur", -react * 2);
+		Add(a, d, "black_powder", react * 20);
+		return true;
+	}
+
 	/// <summary>Heat decay of mush and extracts: 50/60 °C up to 70 °C slowly, then steeply.</summary>
 	private static Step Decay(string id, double start, double slowSpan, bool toPlantMatter)
 	{
@@ -285,13 +407,17 @@ internal sealed class ReactionForecast
 	{
 		new Model { Key = "dream_cap", Subject = "dream_cap_mush", Solvent = "alcohol", TitleKey = "rx_extract", Product = "dream_cap_extract", From = 40f, To = 49f, Productive = true, Step = CapExtraction("dream_cap_mush", "dream_cap_extract") },
 		new Model { Key = "nightmare_cap", Subject = "nightmare_cap_mush", Solvent = "alcohol", TitleKey = "rx_extract", Product = "nightmare_extract", From = 40f, To = 49f, Productive = true, Step = CapExtraction("nightmare_cap_mush", "nightmare_extract") },
-		new Model { Key = "coffee_alcohol", Subject = "coffee_mush", Solvent = "alcohol", TitleKey = "rx_extract_alcohol", Product = "caffeine", From = 50f, To = 78f, Productive = true, Step = CoffeeExtraction("alcohol", 50.0, 0.15, 0.75) },
-		new Model { Key = "coffee_water", Subject = "coffee_mush", Solvent = "water", TitleKey = "rx_extract_water", Product = "caffeine", From = 80f, To = 100f, Productive = true, Step = CoffeeExtraction("water", 80.0, 0.05, 0.125) },
+		new Model { Key = "coffee_alcohol", Subject = "coffee_mush", Solvent = "alcohol", TitleKey = "rx_extract_alcohol", Product = "caffeine", From = 50f, To = 78f, Productive = true, Step = CoffeeExtraction("alcohol", 50.0, 0.2, 0.15, 0.75) },
+		new Model { Key = "coffee_water", Subject = "coffee_mush", Solvent = "water", TitleKey = "rx_extract_water", Product = "caffeine", From = 80f, To = 100f, Productive = true, Step = CoffeeExtraction("water", 80.0, 0.2, 0.05, 0.125) },
 		new Model { Key = "nomore", Subject = "dream_cap_extract", Solvent = "lipobond_agent", TitleKey = "rx_reaction", Product = "nomore", From = 45f, To = 55f, Productive = true, Step = Nomore },
 		new Model { Key = "dream_extract_decay", LossOf = "dream_cap|nomore", Step = Decay("dream_cap_extract", 60.0, 10.0, false) },
 		new Model { Key = "dream_mush_decay", LossOf = "dream_cap", Step = Decay("dream_cap_mush", 50.0, 10.0, true) },
 		new Model { Key = "nightmare_extract_decay", LossOf = "nightmare_cap", Step = Decay("nightmare_extract", 50.0, 2.0, false) },
 		new Model { Key = "nightmare_mush_decay", LossOf = "nightmare_cap", Step = Decay("nightmare_cap_mush", 50.0, 10.0, true) },
+		new Model { Key = "char", Subject = "plant_matter", Solvent = null, TitleKey = "rx_char", Product = "char", From = 130f, To = 150f, Productive = true, Step = Charring },
+		new Model { Key = "char_ash", LossOf = "char", Step = CharAshing },
+		new Model { Key = "saltpeter", Subject = "organic_waste", Solvent = "catalytic_culture", TitleKey = "rx_reaction", Product = "saltpeter", From = 20f, To = 40f, Productive = true, Step = Saltpeter },
+		new Model { Key = "black_powder", Subject = "saltpeter", Solvent = null, TitleKey = "rx_reaction", Product = "black_powder", From = float.NaN, To = float.NaN, Productive = true, Step = BlackPowder },
 		new Model { Key = "methylol", Subject = "methylol", Solvent = null, TitleKey = "rx_reaction", Product = "fanta", From = 110f, To = 130f, Productive = true, Step = Methylol }
 	};
 
@@ -373,16 +499,24 @@ internal sealed class ReactionForecast
 			total[m] = new Dictionary<string, long>();
 			lastTick[m] = -1;
 		}
-		Dictionary<string, long> scratch = new Dictionary<string, long>();
+		// This second's changes per model; added to the totals only when a reaction still ran in it,
+		// so decay in the second after the last reaction is not counted as a loss of that reaction.
+		Dictionary<string, long>[] tickDelta = new Dictionary<string, long>[n];
+		for (int m = 0; m < n; m++)
+		{
+			tickDelta[m] = new Dictionary<string, long>();
+		}
+		bool[] stepped = new bool[n];
 		for (int tick = 0; tick < Limit; tick++)
 		{
 			bool productive = false;
 			for (int m = 0; m < n; m++)
 			{
-				Dictionary<string, long> delta = (tick == 0) ? new Dictionary<string, long>() : scratch;
+				Dictionary<string, long> delta = (tick == 0) ? new Dictionary<string, long>() : tickDelta[m];
 				delta.Clear();
 				// Decay keeps going on its own; it only counts while a reaction it spoils is running.
-				if (!models[m].Step(amounts, temperature, delta))
+				stepped[m] = models[m].Step(amounts, temperature, delta);
+				if (!stepped[m])
 				{
 					continue;
 				}
@@ -395,14 +529,21 @@ internal sealed class ReactionForecast
 					productive = true;
 					lastTick[m] = tick;
 				}
-				foreach (KeyValuePair<string, long> pair in delta)
-				{
-					total[m][pair.Key] = Get(total[m], pair.Key) + pair.Value;
-				}
 			}
 			if (!productive)
 			{
 				break;
+			}
+			for (int m = 0; m < n; m++)
+			{
+				if (!stepped[m])
+				{
+					continue;
+				}
+				foreach (KeyValuePair<string, long> pair in (tick == 0) ? first[m] : tickDelta[m])
+				{
+					total[m][pair.Key] = Get(total[m], pair.Key) + pair.Value;
+				}
 			}
 		}
 		for (int m = 0; m < n; m++)
@@ -489,6 +630,7 @@ internal sealed class ReactionForecast
 		// (2338.5 -> 2338) and would read as "49.99 %" at full yield.
 		long basis = model.Key switch
 		{
+			// The yield compares with a slice of the mush, not with the 20 % processed per second.
 			"coffee_alcohol" => Math.Max(1L, (long)Math.Round(mush * 0.15)),
 			"coffee_water" => Math.Max(1L, (long)Math.Round(mush * 0.05)),
 			_ => mush

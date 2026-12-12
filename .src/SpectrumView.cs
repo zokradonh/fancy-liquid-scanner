@@ -129,7 +129,7 @@ internal sealed class SpectrumView
 
 	private const float TempMin = 20f;
 
-	private const float TempMax = 130f;
+	private const float TempMax = 160f;
 
 	private static readonly Color FrameColor = new Color32(29, 24, 40, byte.MaxValue);
 
@@ -713,7 +713,9 @@ internal sealed class SpectrumView
 	private string CardTooltip(ReactionForecast card, Dictionary<string, ComponentRow> present)
 	{
 		float to = card.Key == "coffee_alcohol" ? BoilingPoint("alcohol", card.To) : card.To;
-		string text = CardTitle(card) + " · " + Mathf.RoundToInt(card.From) + "-" + Mathf.RoundToInt(to) + " °C\n" + L10n.T("rx_tt_columns");
+		// NaN: the reaction does not depend on the temperature (black powder).
+		string range = float.IsNaN(card.From) ? L10n.T("rx_any_temp") : Mathf.RoundToInt(card.From) + "-" + Mathf.RoundToInt(to) + " °C";
+		string text = CardTitle(card) + " · " + range + "\n" + L10n.T("rx_tt_columns");
 		if (card.Solvent != null && present.TryGetValue(card.Solvent, out ComponentRow solvent))
 		{
 			text += "\n" + L10n.T("rx_tt_solvent", solvent.Name, solvent.VolumeText);
@@ -979,6 +981,15 @@ internal sealed class SpectrumView
 		{
 			Tick("fanta", 130f, "temp_decay");
 		}
+		if (Has("catalytic_culture"))
+		{
+			Tick("catalytic_culture", 70f, "temp_microbe_slow");
+			Tick("catalytic_culture", 100f, "temp_kill");
+		}
+		if (Has("char"))
+		{
+			Tick("char", 150f, "temp_ash");
+		}
 		float alcoholBoil = BoilingPoint("alcohol", 78.37f);
 		if (Has("dream_cap_mush") && Has("alcohol"))
 		{
@@ -999,6 +1010,15 @@ internal sealed class SpectrumView
 		if (Has("dream_cap_extract") && Has("reducing_agent") && Has("lipobond_agent"))
 		{
 			Range("dream_cap_extract", 45f, 55f, "rx_reaction", "nomore", "nomore");
+		}
+		string charrable = Has("plant_matter") ? "plant_matter" : Has("starch") ? "starch" : Has("sugar") ? "sugar" : null;
+		if (charrable != null)
+		{
+			Range(charrable, 130f, 150f, "rx_char", "char", "char");
+		}
+		if (Has("organic_waste") && Has("mineral") && Has("catalytic_culture"))
+		{
+			Range("organic_waste", 20f, 40f, "rx_reaction", "saltpeter", "saltpeter");
 		}
 		if (Has("methylol") && Has("reducing_agent"))
 		{
