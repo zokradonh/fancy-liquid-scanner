@@ -240,9 +240,401 @@ internal static class L10n
 		["ex_tt"] = "Voller Ertrag braucht genug Alkohol (wird nicht verbraucht):\nTraum-/Albtraumkappenbrei: höchstens 1/5 des Alkohols im Behälter, 40-49 °C\nKaffeebrei: Alkohol >= 5x die 15 %, die pro Sekunde verarbeitet werden, also höchstens 4/3 des Alkohols, ab 50 °C\nVerarbeiteter Brei ist weg, du kannst also nach und nach nachkippen"
 	};
 
-	private static bool germanLabels;
+	// Game terms follow the game's own string tables (Mechanic/Item/UI) for each language.
+	private static readonly Dictionary<string, string> FrenchLabels = new Dictionary<string, string>
+	{
+		["empty"] = "Aucun composant",
+		["legend_water"] = "Liquide",
+		["legend_ingredient"] = "Ingrédients actifs",
+		["legend_other"] = "Autres",
+		["legend_pollutant"] = "Polluants",
+		["total_volume"] = "Volume total : {0}",
+		["scroll_hint"] = "Faites défiler pour voir plus",
+		["component_tooltip"] = "{0}\n{1} ({2})",
+		["amount_exact"] = "{0} µL",
+		["pin"] = "Épingler",
+		["unpin"] = "Désépingler",
+		["settings_title"] = "Réglages",
+		["font_size"] = "Taille du texte",
+		["row_spacing"] = "Interligne",
+		["fixed_height"] = "Hauteur fixe du boîtier",
+		["shell_height"] = "Hauteur du boîtier",
+		["mode_fixed"] = "Mode : fixe",
+		["mode_auto"] = "Mode : auto",
+		["evap_tooltip"] = "{0} : liquide évaporable\nÉvaporateur : l'évapore\nPoste de finition : bloqué si les liquides évaporables du récipient dépassent 0,1 mL au total\nTotal actuel : {1} → {2}",
+		["evap_blocks"] = "BLOQUÉ",
+		["evap_ok"] = "non bloqué",
+		["evap_row_hint"] = "Évaporable / liquide",
+		["temp_title"] = "Température",
+		["temp_boil"] = "{0} bout",
+		["temp_microbe_slow"] = "{0} : -20 %/s",
+		["temp_kill"] = "{0} : disparaît aussitôt",
+		["temp_waste"] = "{0} -> poll. phys.",
+		["temp_decay"] = "{0} se dégrade",
+		["temp_plant"] = "{0} -> mat. végétale",
+		["rx_extract"] = "Extraction : {0}",
+		["rx_extract_alcohol"] = "Extraction : {0} (alcool)",
+		["rx_extract_water"] = "Extraction : {0} (eau)",
+		["rx_reaction"] = "Réaction : {0}",
+		["rx_done"] = "fini dans {0}",
+		["rx_long"] = "dure > 1 h",
+		["rx_full"] = "rendement complet",
+		["rx_yield"] = "rendement {0} sur {1}",
+		["rx_decay"] = "{0} se dégrade",
+		["rx_tt_columns"] = "Colonnes : variation dans la seconde à venir · variation jusqu'à la fin de la réaction",
+		["rx_tt_solvent"] = "Nécessite (non consommé) : {0} {1}",
+		["rx_tt_constant"] = "Calcul exact, seconde par seconde, avec les formules du jeu, tant que la température ne change pas. Refroidir ou chauffer change le résultat.",
+		["thr_chlorine_over"] = "Le chlore le réduit jusqu'à 0,7 % (reste {0})",
+		["thr_chlorine_under"] = "Sous 0,7 % : le chlore ne le réduit plus",
+		["thr_fish"] = "Le tilapia le nettoie jusqu'à {0}",
+		["temp_line"] = "{0} : {1}",
+		["pin_click"] = "Clic : épingler / désépingler",
+		["tank_water_min"] = "(il faut > {0})",
+		["tank_tt_fish"] = "Bassin : {0} poissons nettoyeurs\nDéchets par nuit : {1} (pris d'abord sur l'eau)\nNettoyage par nuit : {2} de chaque (métaux lourds, polluants chim. et phys.)",
+		["tank_tt_ok"] = "Il reste de l'eau après les déchets : nettoyage cette nuit",
+		["tank_tt_starved"] = "Pas assez d'eau : les déchets ({0}) l'utilisent toute, AUCUN nettoyage cette nuit",
+		["tank_tt_max"] = "Au-delà de {0} d'eau, le seuil résiduel ralentit le nettoyage de cette nuit",
+		["tank_tt_floor"] = "Moins d'eau = seuil plus bas (métaux lourds 0,25 %, chim. 0,16 %, phys. 0,07 % de l'eau)",
+		["tank_tt_removed"] = "Les poissons retirent cette nuit : {0}\nSeuil à ce niveau d'eau : {1}",
+		["ex_alcohol_max"] = "(max : amanite {0} · café {1})",
+		["ex_free"] = "encore {0} de bouillie",
+		["ex_over"] = "{0} de bouillie en trop",
+		["ex_mush_max"] = "(max {0})",
+		["show_changes"] = "Afficher les variations",
+		["show_changes_tt"] = "Derrière chaque ligne : sa variation depuis le dernier scan, par seconde (le scanner mesure une fois par seconde)",
+		["slow_change_fade"] = "Fondu lent",
+		["slow_change_fade_tt"] = "Activé : une variation reste lisible 4 s\nDésactivé : elle s'estompe jusqu'au prochain scan",
+		["change_rate"] = "{0}/s",
+		["change_tt"] = "Dernier scan : {0}/s",
+		["mem_delta"] = "M {0}",
+		["mem_row_tt"] = "Mémoire : {0} (actuel {1})",
+		["mem_store_tt"] = "MS : mémoriser cette composition\n(comparaison activée aussitôt)",
+		["mem_clear_tt"] = "MC : effacer la mémoire",
+		["mem_empty_tt"] = "MR : mémoire vide, mémorisez d'abord un scan avec MS",
+		["mem_recall_off_tt"] = "MR : comparer avec la mémoire\nMémoire : {0}, {1}",
+		["mem_recall_on_tt"] = "MR : comparaison ACTIVÉE (clic pour désactiver)\nLes lignes montrent actuel moins mémoire, le spectre marque la part mémorisée en violet\nMémoire : {0}, {1}",
+		["ex_tt"] = "Le rendement complet exige assez d'alcool (il n'est pas consommé) :\nBouillie onirique/cauchemardesque : au plus 1/5 de l'alcool du récipient, 40-49 °C\nBouillie de grains de café : alcool >= 5x les 15 % traités par seconde, donc au plus 4/3 de l'alcool, dès 50 °C\nLa bouillie traitée disparaît, vous pouvez donc en verser plus au fur et à mesure"
+	};
 
-	private static bool chineseLabels = true;
+	private static readonly Dictionary<string, string> SpanishLabels = new Dictionary<string, string>
+	{
+		["empty"] = "Sin componentes",
+		["legend_water"] = "Líquido",
+		["legend_ingredient"] = "Principios activos",
+		["legend_other"] = "Otros",
+		["legend_pollutant"] = "Contaminantes",
+		["total_volume"] = "Volumen total: {0}",
+		["scroll_hint"] = "Desplázate para ver más",
+		["component_tooltip"] = "{0}\n{1} ({2})",
+		["amount_exact"] = "{0} µL",
+		["pin"] = "Fijar",
+		["unpin"] = "Desfijar",
+		["settings_title"] = "Ajustes",
+		["font_size"] = "Tamaño de letra",
+		["row_spacing"] = "Espaciado de filas",
+		["fixed_height"] = "Altura fija de la carcasa",
+		["shell_height"] = "Altura de la carcasa",
+		["mode_fixed"] = "Modo: fijo",
+		["mode_auto"] = "Modo: auto",
+		["evap_tooltip"] = "{0}: líquido evaporable\nVaporizador: lo evapora\nEstación de acabado: bloqueada si los líquidos evaporables del recipiente suman > 0,1 mL\nTotal actual: {1} → {2}",
+		["evap_blocks"] = "BLOQUEADO",
+		["evap_ok"] = "no bloqueado",
+		["evap_row_hint"] = "Evaporable / líquido",
+		["temp_title"] = "Temperatura",
+		["temp_boil"] = "{0} hierve",
+		["temp_microbe_slow"] = "{0}: -20 %/s",
+		["temp_kill"] = "{0}: desaparece al instante",
+		["temp_waste"] = "{0} -> cont. físico",
+		["temp_decay"] = "{0} se degrada",
+		["temp_plant"] = "{0} -> materia vegetal",
+		["rx_extract"] = "Extracción: {0}",
+		["rx_extract_alcohol"] = "Extracción: {0} (alcohol)",
+		["rx_extract_water"] = "Extracción: {0} (agua)",
+		["rx_reaction"] = "Reacción: {0}",
+		["rx_done"] = "listo en {0}",
+		["rx_long"] = "dura > 1 h",
+		["rx_full"] = "rendimiento completo",
+		["rx_yield"] = "rendimiento {0} de {1}",
+		["rx_decay"] = "{0} se degrada",
+		["rx_tt_columns"] = "Columnas: cambio en el próximo segundo · cambio hasta que termine la reacción",
+		["rx_tt_solvent"] = "Necesita (no se consume): {0} {1}",
+		["rx_tt_constant"] = "Exacto, segundo a segundo con las fórmulas del juego, mientras la temperatura no cambie. Enfriar o calentar cambia el resultado.",
+		["thr_chlorine_over"] = "El cloro lo elimina hasta el 0,7 % (quedan {0})",
+		["thr_chlorine_under"] = "Por debajo del 0,7 %: el cloro ya no lo elimina",
+		["thr_fish"] = "La tilapia lo limpia hasta {0}",
+		["temp_line"] = "{0}: {1}",
+		["pin_click"] = "Clic: fijar / desfijar",
+		["tank_water_min"] = "(necesita > {0})",
+		["tank_tt_fish"] = "Tanque: {0} peces limpiadores\nResiduos por noche: {1} (se restan primero del agua)\nLimpieza por noche: {2} de cada uno (metales pesados, contaminantes químicos y físicos)",
+		["tank_tt_ok"] = "Queda agua tras los residuos: esta noche hay limpieza",
+		["tank_tt_starved"] = "No hay agua suficiente: los residuos ({0}) la gastan toda, esta noche NO hay limpieza",
+		["tank_tt_max"] = "Con más de {0} de agua, el mínimo residual frena la limpieza de esta noche",
+		["tank_tt_floor"] = "Menos agua = mínimo más bajo (metales pesados 0,25 %, quím. 0,16 %, fís. 0,07 % del agua)",
+		["tank_tt_removed"] = "Los peces eliminan esta noche: {0}\nMínimo con esta cantidad de agua: {1}",
+		["ex_alcohol_max"] = "(máx.: amanita {0} · café {1})",
+		["ex_free"] = "caben {0} más de pasta",
+		["ex_over"] = "{0} de pasta de más",
+		["ex_mush_max"] = "(máx. {0})",
+		["show_changes"] = "Mostrar cambios",
+		["show_changes_tt"] = "Tras cada fila: cuánto cambió desde el último escaneo, por segundo (el escáner mide una vez por segundo)",
+		["slow_change_fade"] = "Desvanecer lento",
+		["slow_change_fade_tt"] = "Sí: un cambio se puede leer durante 4 s\nNo: se desvanece hasta el próximo escaneo",
+		["change_rate"] = "{0}/s",
+		["change_tt"] = "Último escaneo: {0}/s",
+		["mem_delta"] = "M {0}",
+		["mem_row_tt"] = "Memoria: {0} (ahora {1})",
+		["mem_store_tt"] = "MS: guardar esta composición en la memoria\n(la comparación se activa al momento)",
+		["mem_clear_tt"] = "MC: borrar la memoria",
+		["mem_empty_tt"] = "MR: memoria vacía, guarda primero un escaneo con MS",
+		["mem_recall_off_tt"] = "MR: comparar con la memoria\nMemoria: {0}, {1}",
+		["mem_recall_on_tt"] = "MR: comparación ACTIVADA (clic para desactivar)\nLas filas muestran ahora menos memoria, el espectro marca en morado la parte guardada\nMemoria: {0}, {1}",
+		["ex_tt"] = "El rendimiento completo necesita suficiente alcohol (no se consume):\nPasta de amanita onírica/sombría: como mucho 1/5 del alcohol del recipiente, 40-49 °C\nPasta de granos de café: alcohol >= 5 veces el 15 % procesado por segundo, o sea como mucho 4/3 del alcohol, desde 50 °C\nLa pasta procesada desaparece, así que puedes ir añadiendo más"
+	};
+
+	private static readonly Dictionary<string, string> PolishLabels = new Dictionary<string, string>
+	{
+		["empty"] = "Brak składników",
+		["legend_water"] = "Ciecz",
+		["legend_ingredient"] = "Aktywne składniki",
+		["legend_other"] = "Inne",
+		["legend_pollutant"] = "Zanieczyszczenia",
+		["total_volume"] = "Łączna ilość: {0}",
+		["scroll_hint"] = "Przewiń, by zobaczyć więcej",
+		["component_tooltip"] = "{0}\n{1} ({2})",
+		["amount_exact"] = "{0} µL",
+		["pin"] = "Przypnij",
+		["unpin"] = "Odepnij",
+		["settings_title"] = "Ustawienia",
+		["font_size"] = "Rozmiar czcionki",
+		["row_spacing"] = "Odstęp wierszy",
+		["fixed_height"] = "Stała wysokość obudowy",
+		["shell_height"] = "Wysokość obudowy",
+		["mode_fixed"] = "Tryb: stały",
+		["mode_auto"] = "Tryb: auto",
+		["evap_tooltip"] = "{0}: ciecz lotna\nParownik: odparowuje ją\nWykańczacz chemiczny: zablokowany, gdy ciecze lotne w pojemniku łącznie > 0,1 mL\nObecnie łącznie: {1} → {2}",
+		["evap_blocks"] = "ZABLOKOWANY",
+		["evap_ok"] = "nie zablokowany",
+		["evap_row_hint"] = "Lotne / ciecz",
+		["temp_title"] = "Temperatura",
+		["temp_boil"] = "{0} wrze",
+		["temp_microbe_slow"] = "{0}: -20 %/s",
+		["temp_kill"] = "{0}: znika od razu",
+		["temp_waste"] = "{0} -> zan. fizyczne",
+		["temp_decay"] = "{0} rozkłada się",
+		["temp_plant"] = "{0} -> materia roślinna",
+		["rx_extract"] = "Ekstrakcja: {0}",
+		["rx_extract_alcohol"] = "Ekstrakcja: {0} (alkohol)",
+		["rx_extract_water"] = "Ekstrakcja: {0} (woda)",
+		["rx_reaction"] = "Reakcja: {0}",
+		["rx_done"] = "gotowe za {0}",
+		["rx_long"] = "trwa > 1 h",
+		["rx_full"] = "pełna wydajność",
+		["rx_yield"] = "wydajność {0} z {1}",
+		["rx_decay"] = "{0} rozkłada się",
+		["rx_tt_columns"] = "Kolumny: zmiana w najbliższej sekundzie · zmiana do końca reakcji",
+		["rx_tt_solvent"] = "Wymaga (nie zużywa się): {0} {1}",
+		["rx_tt_constant"] = "Dokładnie, sekunda po sekundzie według wzorów z gry, o ile temperatura się nie zmieni. Chłodzenie lub grzanie zmienia wynik.",
+		["thr_chlorine_over"] = "Chlor usuwa to do 0,7 % (zostaje {0})",
+		["thr_chlorine_under"] = "Poniżej 0,7 %: chlor już tego nie usuwa",
+		["thr_fish"] = "Tilapia oczyszcza to do {0}",
+		["temp_line"] = "{0}: {1}",
+		["pin_click"] = "Kliknij: przypnij / odepnij",
+		["tank_water_min"] = "(wymaga > {0})",
+		["tank_tt_fish"] = "Akwarium: {0} ryb oczyszczających\nOdpady na noc: {1} (najpierw z wody)\nOczyszczanie na noc: po {2} metali ciężkich, zanieczyszczeń chem. i fiz.",
+		["tank_tt_ok"] = "Po odpadach zostaje woda: oczyszczanie dziś w nocy",
+		["tank_tt_starved"] = "Za mało wody: odpady ({0}) zużywają całą, dziś w nocy BRAK oczyszczania",
+		["tank_tt_max"] = "Powyżej {0} wody próg resztkowy spowalnia dzisiejsze oczyszczanie",
+		["tank_tt_floor"] = "Mniej wody = niższy próg (metale ciężkie 0,25 %, chem. 0,16 %, fiz. 0,07 % wody)",
+		["tank_tt_removed"] = "Ryby usuną dziś w nocy: {0}\nPróg przy tej ilości wody: {1}",
+		["ex_alcohol_max"] = "(maks.: grzyb {0} · kawa {1})",
+		["ex_free"] = "jeszcze {0} papki",
+		["ex_over"] = "{0} papki za dużo",
+		["ex_mush_max"] = "(maks. {0})",
+		["show_changes"] = "Pokaż zmiany",
+		["show_changes_tt"] = "Za każdym wierszem: o ile zmienił się od ostatniego skanu, na sekundę (skaner mierzy raz na sekundę)",
+		["slow_change_fade"] = "Powolne wygaszanie",
+		["slow_change_fade_tt"] = "Wł.: zmiana jest czytelna przez 4 s\nWył.: gaśnie do następnego skanu",
+		["change_rate"] = "{0}/s",
+		["change_tt"] = "Ostatni skan: {0}/s",
+		["mem_delta"] = "M {0}",
+		["mem_row_tt"] = "Pamięć: {0} (teraz {1})",
+		["mem_store_tt"] = "MS: zapisz ten skład w pamięci\n(porównanie włącza się od razu)",
+		["mem_clear_tt"] = "MC: wyczyść pamięć",
+		["mem_empty_tt"] = "MR: pamięć pusta, najpierw zapisz skan przez MS",
+		["mem_recall_off_tt"] = "MR: porównaj z pamięcią\nPamięć: {0}, {1}",
+		["mem_recall_on_tt"] = "MR: porównanie WŁĄCZONE (kliknij, by wyłączyć)\nWiersze pokazują teraz minus pamięć, widmo zaznacza zapisaną część na fioletowo\nPamięć: {0}, {1}",
+		["ex_tt"] = "Pełna wydajność wymaga dość alkoholu (nie zużywa się):\nPapka ze snówki/koszmarówki: najwyżej 1/5 alkoholu w pojemniku, 40-49 °C\nPapka z ziaren kawy: alkohol >= 5x 15 % przetwarzane na sekundę, czyli najwyżej 4/3 alkoholu, od 50 °C\nPrzetworzona papka znika, więc można stopniowo dolewać"
+	};
+
+	private static readonly Dictionary<string, string> RussianLabels = new Dictionary<string, string>
+	{
+		["empty"] = "Нет компонентов",
+		["legend_water"] = "Жидкость",
+		["legend_ingredient"] = "Активные вещества",
+		["legend_other"] = "Прочее",
+		["legend_pollutant"] = "Загрязнения",
+		["total_volume"] = "Общий объём: {0}",
+		["scroll_hint"] = "Прокрутите, чтобы увидеть больше",
+		["component_tooltip"] = "{0}\n{1} ({2})",
+		["amount_exact"] = "{0} µL",
+		["pin"] = "Закрепить",
+		["unpin"] = "Открепить",
+		["settings_title"] = "Настройки",
+		["font_size"] = "Размер шрифта",
+		["row_spacing"] = "Интервал строк",
+		["fixed_height"] = "Фиксированная высота корпуса",
+		["shell_height"] = "Высота корпуса",
+		["mode_fixed"] = "Режим: фикс.",
+		["mode_auto"] = "Режим: авто",
+		["evap_tooltip"] = "{0}: летучая жидкость\nИспаритель: выпаривает её\nУпаковщик химической продукции: заблокирован, если летучих жидкостей в контейнере в сумме > 0,1 mL\nСейчас всего: {1} → {2}",
+		["evap_blocks"] = "ЗАБЛОКИРОВАН",
+		["evap_ok"] = "не заблокирован",
+		["evap_row_hint"] = "Летучее / жидкость",
+		["temp_title"] = "Температура",
+		["temp_boil"] = "{0} кипит",
+		["temp_microbe_slow"] = "{0}: -20 %/s",
+		["temp_kill"] = "{0}: сразу исчезает",
+		["temp_waste"] = "{0} -> физ. загрязн.",
+		["temp_decay"] = "{0} разлагается",
+		["temp_plant"] = "{0} -> раст. масса",
+		["rx_extract"] = "Экстракция: {0}",
+		["rx_extract_alcohol"] = "Экстракция: {0} (алкоголь)",
+		["rx_extract_water"] = "Экстракция: {0} (вода)",
+		["rx_reaction"] = "Реакция: {0}",
+		["rx_done"] = "готово через {0}",
+		["rx_long"] = "идёт > 1 ч",
+		["rx_full"] = "полный выход",
+		["rx_yield"] = "выход {0} из {1}",
+		["rx_decay"] = "{0} разлагается",
+		["rx_tt_columns"] = "Столбцы: изменение за следующую секунду · изменение до конца реакции",
+		["rx_tt_solvent"] = "Нужно (не расходуется): {0} {1}",
+		["rx_tt_constant"] = "Точный расчёт секунда за секундой по формулам игры, пока температура не меняется. Охлаждение или нагрев меняют результат.",
+		["thr_chlorine_over"] = "Хлор удаляет это до 0,7 % (осталось {0})",
+		["thr_chlorine_under"] = "Ниже 0,7 %: хлор это больше не удаляет",
+		["thr_fish"] = "Тиляпия очищает до {0}",
+		["temp_line"] = "{0}: {1}",
+		["pin_click"] = "Щелчок: закрепить / открепить",
+		["tank_water_min"] = "(нужно > {0})",
+		["tank_tt_fish"] = "Бак: рыб-чистильщиков: {0}\nОтходы за ночь: {1} (сначала за счёт воды)\nОчистка за ночь: по {2} тяжёлых металлов, хим. и физ. загрязнений",
+		["tank_tt_ok"] = "После отходов вода остаётся: этой ночью будет очистка",
+		["tank_tt_starved"] = "Мало воды: отходы ({0}) расходуют её всю, этой ночью очистки НЕ будет",
+		["tank_tt_max"] = "Больше {0} воды: остаточный порог замедляет очистку этой ночью",
+		["tank_tt_floor"] = "Меньше воды = ниже порог (тяжёлые металлы 0,25 %, хим. 0,16 %, физ. 0,07 % от воды)",
+		["tank_tt_removed"] = "Рыбы уберут этой ночью: {0}\nПорог при этом объёме воды: {1}",
+		["ex_alcohol_max"] = "(макс.: гриб {0} · кофе {1})",
+		["ex_free"] = "ещё {0} пасты",
+		["ex_over"] = "лишней пасты: {0}",
+		["ex_mush_max"] = "(макс. {0})",
+		["show_changes"] = "Показывать изменения",
+		["show_changes_tt"] = "За каждой строкой: насколько она изменилась с прошлого скана, в секунду (сканер измеряет раз в секунду)",
+		["slow_change_fade"] = "Медленное затухание",
+		["slow_change_fade_tt"] = "Вкл.: изменение видно 4 с\nВыкл.: оно гаснет до следующего скана",
+		["change_rate"] = "{0}/s",
+		["change_tt"] = "Прошлый скан: {0}/s",
+		["mem_delta"] = "M {0}",
+		["mem_row_tt"] = "Память: {0} (сейчас {1})",
+		["mem_store_tt"] = "MS: сохранить этот состав в память\n(сравнение включится сразу)",
+		["mem_clear_tt"] = "MC: очистить память",
+		["mem_empty_tt"] = "MR: память пуста, сначала сохраните скан через MS",
+		["mem_recall_off_tt"] = "MR: сравнить с памятью\nПамять: {0}, {1}",
+		["mem_recall_on_tt"] = "MR: сравнение ВКЛЮЧЕНО (щелчок выключает)\nСтроки показывают «сейчас минус память», спектр отмечает сохранённую часть фиолетовым\nПамять: {0}, {1}",
+		["ex_tt"] = "Для полного выхода нужно достаточно алкоголя (он не расходуется):\nПаста из сонников/кошмарников: не больше 1/5 алкоголя в контейнере, 40-49 °C\nПаста из кофейных зёрен: алкоголь >= 5x от 15 %, перерабатываемых в секунду, то есть не больше 4/3 алкоголя, от 50 °C\nПереработанная паста исчезает, так что можно постепенно подливать ещё"
+	};
+
+	private static readonly Dictionary<string, string> JapaneseLabels = new Dictionary<string, string>
+	{
+		["empty"] = "成分なし",
+		["legend_water"] = "液体",
+		["legend_ingredient"] = "有効成分",
+		["legend_other"] = "その他の成分",
+		["legend_pollutant"] = "汚染物質",
+		["total_volume"] = "合計の量：{0}",
+		["scroll_hint"] = "スクロールで他の成分を表示",
+		["component_tooltip"] = "{0}\n{1}（{2}）",
+		["amount_exact"] = "{0} uL",
+		["pin"] = "固定",
+		["unpin"] = "固定解除",
+		["settings_title"] = "設定",
+		["font_size"] = "成分の文字サイズ",
+		["row_spacing"] = "行間",
+		["fixed_height"] = "本体の高さを固定",
+		["shell_height"] = "本体の高さ",
+		["mode_fixed"] = "モード：固定",
+		["mode_auto"] = "モード：自動",
+		["evap_tooltip"] = "{0}：蒸発する液体\nエバポレーター：蒸発させる\n化学フィニッシャー：容器内の蒸発する液体が合計 0.1 mL を超えると使えない\n現在の合計：{1} → {2}",
+		["evap_blocks"] = "使用不可",
+		["evap_ok"] = "使用可",
+		["evap_row_hint"] = "蒸発する / 液体",
+		["temp_title"] = "温度",
+		["temp_boil"] = "{0} 沸騰",
+		["temp_microbe_slow"] = "{0}：-20 %/s",
+		["temp_kill"] = "{0}：即座に消滅",
+		["temp_waste"] = "{0} -> 物理汚染",
+		["temp_decay"] = "{0} 劣化",
+		["temp_plant"] = "{0} -> 植物性物質",
+		["rx_extract"] = "抽出：{0}",
+		["rx_extract_alcohol"] = "抽出：{0}（アルコール）",
+		["rx_extract_water"] = "抽出：{0}（水）",
+		["rx_reaction"] = "反応：{0}",
+		["rx_done"] = "あと {0} で完了",
+		["rx_long"] = "1 時間超",
+		["rx_full"] = "最大収量",
+		["rx_yield"] = "収量 {0}（最大 {1}）",
+		["rx_decay"] = "{0} 分解",
+		["rx_tt_columns"] = "列：次の 1 秒の変化 · 反応終了までの変化",
+		["rx_tt_solvent"] = "必要（消費されない）：{0} {1}",
+		["rx_tt_constant"] = "温度が変わらない限り、ゲームの計算式で 1 秒ごとに正確に計算。冷却や加熱で結果が変わる。",
+		["thr_chlorine_over"] = "塩素で 0.7 % まで除去（残り {0}）",
+		["thr_chlorine_under"] = "0.7 % 未満：塩素ではもう除去されない",
+		["thr_fish"] = "ティラピアが {0} まで浄化",
+		["temp_line"] = "{0}：{1}",
+		["pin_click"] = "クリック：固定 / 固定解除",
+		["tank_water_min"] = "（{0} 超が必要）",
+		["tank_tt_fish"] = "水槽：浄化する魚 {0} 匹\n1 晩の排泄物：{1}（まず水から差し引かれる）\n1 晩の浄化：重金属・化学汚染・物理汚染をそれぞれ {2}",
+		["tank_tt_ok"] = "排泄物の後も水が残る：今夜は浄化される",
+		["tank_tt_starved"] = "水が足りない：排泄物（{0}）で水がすべてなくなり、今夜は浄化されない",
+		["tank_tt_max"] = "水が {0} を超えると、残留下限が今夜の浄化を遅くする",
+		["tank_tt_floor"] = "水が少ない = 下限が低い（水に対して重金属 0.25 %、化学 0.16 %、物理 0.07 %）",
+		["tank_tt_removed"] = "今夜魚が除去する量：{0}\nこの水量での下限：{1}",
+		["ex_alcohol_max"] = "（上限：キノコ {0} · コーヒー豆 {1}）",
+		["ex_free"] = "あと {0} 投入可",
+		["ex_over"] = "{0} 入れすぎ",
+		["ex_mush_max"] = "（上限 {0}）",
+		["show_changes"] = "変化を表示",
+		["show_changes_tt"] = "各行の後ろ：前回のスキャンからの 1 秒あたりの変化量（スキャナーは 1 秒に 1 回測定）",
+		["slow_change_fade"] = "ゆっくり消す",
+		["slow_change_fade_tt"] = "オン：変化が 4 秒間読める\nオフ：次のスキャンまでに消える",
+		["change_rate"] = "{0}/s",
+		["change_tt"] = "前回のスキャン：{0}/s",
+		["mem_delta"] = "M {0}",
+		["mem_row_tt"] = "メモリー：{0}（現在 {1}）",
+		["mem_store_tt"] = "MS：この組成をメモリーに保存\n（すぐに比較がオンになる）",
+		["mem_clear_tt"] = "MC：メモリーを消去",
+		["mem_empty_tt"] = "MR：メモリーが空です。先に MS でスキャンを保存してください",
+		["mem_recall_off_tt"] = "MR：メモリーと比較\nメモリー：{0}、{1}",
+		["mem_recall_on_tt"] = "MR：比較オン（クリックでオフ）\n各行は現在からメモリーを引いた値、スペクトルは保存分を紫で表示\nメモリー：{0}、{1}",
+		["ex_tt"] = "最大収量には十分なアルコールが必要（消費されない）：\nつぶしたドリーム/ナイトメアキノコ：容器内のアルコールの 1/5 まで、40-49 °C\nつぶしたコーヒー豆：アルコール >= 1 秒に処理される 15 % の 5 倍、つまりアルコールの 4/3 まで、50 °C 以上\n処理された分は消えるので、少しずつ追加できる"
+	};
+
+	private static readonly Dictionary<string, Dictionary<string, string>> LabelsByLanguage = new Dictionary<string, Dictionary<string, string>>
+	{
+		["zh"] = Labels,
+		["en"] = EnglishLabels,
+		["de"] = GermanLabels,
+		["fr"] = FrenchLabels,
+		["es"] = SpanishLabels,
+		["pl"] = PolishLabels,
+		["ru"] = RussianLabels,
+		["ja"] = JapaneseLabels
+	};
+
+	/// <summary>Languages that write 0,5 instead of 0.5.</summary>
+	private static readonly HashSet<string> DecimalCommaLanguages = new HashSet<string> { "de", "fr", "es", "pl", "ru" };
+
+	/// <summary>Base language of the game's locale ("zh-Hans" -> "zh"); "zh" until the game reports its locale.</summary>
+	private static string labelLanguage = "zh";
+
+	private static Dictionary<string, string> CurrentLabels => LabelsByLanguage.TryGetValue(labelLanguage, out var labels) ? labels : EnglishLabels;
 
 	private static readonly Dictionary<string, string> LiquidKeys = new Dictionary<string, string>
 	{
@@ -296,8 +688,8 @@ internal static class L10n
 	{
 		if (!string.IsNullOrEmpty(code))
 		{
-			chineseLabels = code.Equals("zh", StringComparison.OrdinalIgnoreCase) || code.StartsWith("zh-", StringComparison.OrdinalIgnoreCase) || code.StartsWith("zh_", StringComparison.OrdinalIgnoreCase);
-			germanLabels = code.Equals("de", StringComparison.OrdinalIgnoreCase) || code.StartsWith("de-", StringComparison.OrdinalIgnoreCase) || code.StartsWith("de_", StringComparison.OrdinalIgnoreCase);
+			int cut = code.IndexOfAny(new[] { '-', '_' });
+			labelLanguage = (cut > 0 ? code.Substring(0, cut) : code).ToLowerInvariant();
 		}
 	}
 
@@ -312,7 +704,7 @@ internal static class L10n
 
 	public static string T(string key, params object[] args)
 	{
-		if (!(chineseLabels ? Labels : (germanLabels ? GermanLabels : EnglishLabels)).TryGetValue(key, out var value) && !EnglishLabels.TryGetValue(key, out value))
+		if (!CurrentLabels.TryGetValue(key, out var value) && !EnglishLabels.TryGetValue(key, out value))
 		{
 			return key;
 		}
@@ -423,35 +815,39 @@ internal static class L10n
 			{
 				return original;
 			}
-			ILocalesProvider availableLocales = LocalizationSettings.AvailableLocales;
-			Locale locale = availableLocales.GetLocale(((LocaleIdentifier)("zh")));
-			Locale locale2 = availableLocales.GetLocale(((LocaleIdentifier)("en")));
-			if (locale == null || locale2 == null)
+			// A saved name is replaced only while it is still the game's default name (as stored in Chinese or
+			// English); a name the player typed stays as it is.
+			string chinese = TableEntry(tableName, key, "zh");
+			string english = TableEntry(tableName, key, "en");
+			if (original != chinese && original != english)
 			{
 				return original;
 			}
-			LocalizedStringDatabase stringDatabase = LocalizationSettings.StringDatabase;
-			AsyncOperationHandle<StringTable> tableAsync = ((LocalizedDatabase<StringTable, StringTableEntry>)(object)stringDatabase).GetTableAsync(((TableReference)(tableName)), locale);
-			AsyncOperationHandle<StringTable> tableAsync2 = ((LocalizedDatabase<StringTable, StringTableEntry>)(object)stringDatabase).GetTableAsync(((TableReference)(tableName)), locale2);
-			if (!tableAsync.IsDone || !tableAsync2.IsDone || tableAsync.Result == null || tableAsync2.Result == null)
-			{
-				return original;
-			}
-			StringTableEntry entry = ((DetailedLocalizationTable<StringTableEntry>)(object)tableAsync.Result).GetEntry(key);
-			string text = ((entry != null) ? entry.Value : null);
-			StringTableEntry entry2 = ((DetailedLocalizationTable<StringTableEntry>)(object)tableAsync2.Result).GetEntry(key);
-			string text2 = ((entry2 != null) ? entry2.Value : null);
-			if (original != text && original != text2)
-			{
-				return original;
-			}
-			string text3 = (chineseLabels ? text : text2);
-			return string.IsNullOrEmpty(text3) ? original : text3;
+			Locale selected = LocalizationSettings.SelectedLocale;
+			string current = (selected != null) ? TableEntry(tableName, key, selected.Identifier.Code) : null;
+			string text = string.IsNullOrEmpty(current) ? english : current;
+			return string.IsNullOrEmpty(text) ? original : text;
 		}
 		catch
 		{
 			return original;
 		}
+	}
+
+	/// <summary>One entry of a string table in the given locale; null while the table is not loaded.</summary>
+	private static string TableEntry(string tableName, string key, string localeCode)
+	{
+		Locale locale = LocalizationSettings.AvailableLocales.GetLocale((LocaleIdentifier)localeCode);
+		if (locale == null)
+		{
+			return null;
+		}
+		AsyncOperationHandle<StringTable> table = LocalizationSettings.StringDatabase.GetTableAsync((TableReference)tableName, locale);
+		if (!table.IsDone || table.Result == null)
+		{
+			return null;
+		}
+		return table.Result.GetEntry(key)?.Value;
 	}
 
 	internal static string ItemHeading(GameItem item)
@@ -511,7 +907,7 @@ internal static class L10n
 	public static string Number(double value, int decimals)
 	{
 		string text = value.ToString("F" + decimals, CultureInfo.InvariantCulture);
-		return germanLabels ? text.Replace('.', ',') : text;
+		return DecimalCommaLanguages.Contains(labelLanguage) ? text.Replace('.', ',') : text;
 	}
 
 	public static string FormatPercentShort(double percentage)

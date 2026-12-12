@@ -16,7 +16,7 @@ Source code: [url=https://github.com/zokradonh/fancy-liquid-scanner]github.com/z
 
 [h2]Notes[/h2]
 [list]
-[*]Supported languages: English, German, Simplified Chinese.
+[*]Supported languages: English, German, French, Spanish, Polish, Russian, Japanese, Simplified Chinese.
 [*][b]Not compatible[/b] with other mods that change the liquid scanner (such as the original Better Liquid Scanner): they rebuild the same scanner panel.
 [/list]
 

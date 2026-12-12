@@ -5,8 +5,8 @@
   <ID>zokradonh.fancy-liquid-scanner</ID>
   <Name>Fancy Liquid Scanner</Name>
   <Author>zokradonh (based on Better Liquid Scanner by rikuvunua)</Author>
-  <ModVersion>1.6.0.0</ModVersion>
-  <Description>Reworked liquid scanner: pixel line spectrum of every liquid (log scale), chlorine and tilapia purity thresholds, temperature strip with boiling, decay and reaction temperatures, grouped list with pins, droplet marker on evaporative liquids, fish tank forecast and extraction limits. Live changes per second behind each row (fading), calculator memory MS/MR/MC to compare two scans, and public hooks (FancyLiquidScanner.ScannerRecipes.Collect / CollectForecasts) for other mods to add their own reactions, row hints and forecast cards. Supported languages: English, German, Simplified Chinese.</Description>
+  <ModVersion>1.6.1.0</ModVersion>
+  <Description>Reworked liquid scanner: pixel line spectrum of every liquid (log scale), chlorine and tilapia purity thresholds, temperature strip with boiling, decay and reaction temperatures, grouped list with pins, droplet marker on evaporative liquids, fish tank forecast and extraction limits. Live changes per second behind each row (fading), calculator memory MS/MR/MC to compare two scans, and public hooks (FancyLiquidScanner.ScannerRecipes.Collect / CollectForecasts) for other mods to add their own reactions, row hints and forecast cards. Supported languages: English, German, French, Spanish, Polish, Russian, Japanese, Simplified Chinese.</Description>
   <GameVersions>
     <Version>0.46D</Version>
   </GameVersions>

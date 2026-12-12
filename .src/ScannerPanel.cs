@@ -1182,7 +1182,10 @@ internal sealed class ScannerPanel : IDisposable
 		}
 		while (groupHeaders.Count < headers.Count)
 		{
-			groupHeaders.Add(Text(content, "GroupHeader" + groupHeaders.Count, 10f, BodyTextColor, TextAlignmentOptions.MidlineLeft));
+			TextMeshProUGUI groupHeader = Text(content, "GroupHeader" + groupHeaders.Count, 10f, BodyTextColor, TextAlignmentOptions.MidlineLeft);
+			// The Japanese font's line is taller than HeaderHeight; with Ellipsis TMP would drop the whole line.
+			groupHeader.overflowMode = TextOverflowModes.Overflow;
+			groupHeaders.Add(groupHeader);
 		}
 		for (int h = 0; h < groupHeaders.Count; h++)
 		{
