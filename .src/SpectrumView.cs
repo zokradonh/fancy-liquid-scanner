@@ -53,8 +53,8 @@ internal sealed class QuadGraphic : MaskableGraphic
 }
 
 /// <summary>
-/// Pixel-style line spectrum of a liquid: every liquid in the game's registry owns a fixed column (grouped by
-/// category), the column height is logarithmic (0.01 % .. 100 %). Adds the chlorine / tilapia purity thresholds
+/// Pixel-style line spectrum of a liquid: every liquid in the container gets a column (grouped by category,
+/// width follows the count), the column height is logarithmic (0.01 % .. 100 %). Adds the chlorine / tilapia purity thresholds
 /// and a temperature strip with the decay / boiling / reaction temperatures of what is in the container.
 /// All numbers come from the game code (see Fakten-Chemie-Aquakultur.md).
 /// </summary>
@@ -139,7 +139,10 @@ internal sealed class SpectrumView
 
 	private static readonly Color LabelColor = new Color32(120, 112, 136, byte.MaxValue);
 
-	internal static readonly Color ChlorineColor = new Color32(227, 178, 90, byte.MaxValue);
+	private static readonly Color TempColor = new Color32(227, 178, 90, byte.MaxValue);
+
+	/// <summary>The yellowish green of chlorine bottles in the game.</summary>
+	internal static readonly Color ChlorineColor = new Color32(160, 196, 72, byte.MaxValue);
 
 	internal static readonly Color FishColor = new Color32(127, 181, 217, byte.MaxValue);
 
@@ -218,7 +221,7 @@ internal sealed class SpectrumView
 			zoneLabels[j] = Loose(makeText(root, "Zone" + j, 11f, ScannerPanel.KindColor(ZoneOrder[j]), TextAlignmentOptions.Left));
 		}
 		tempTitle = Loose(makeText(root, "TempTitle", 12f, LabelColor, TextAlignmentOptions.Left));
-		tempValue = Loose(makeText(root, "TempValue", 12f, ChlorineColor, TextAlignmentOptions.Right));
+		tempValue = Loose(makeText(root, "TempValue", 12f, TempColor, TextAlignmentOptions.Right));
 		RectTransform stripRect = ScannerPanel.Child("TempStrip", root);
 		ScannerPanel.TopLeft(stripRect, 0f, 0f, Width, StripHeight);
 		strip = stripRect.gameObject.AddComponent<QuadGraphic>();
@@ -265,7 +268,6 @@ internal sealed class SpectrumView
 
 	internal void Render(CompositionSnapshot snapshot, double? temperature, ICollection<string> pins, RecipeResult recipes, IReadOnlyDictionary<string, double> memory)
 	{
-		List<Slot> slots = BuildSlots();
 		Dictionary<string, ComponentRow> present = new Dictionary<string, ComponentRow>();
 		foreach (ComponentRow row in snapshot.Rows)
 		{
@@ -274,20 +276,25 @@ internal sealed class SpectrumView
 				present[row.Identifier] = row;
 			}
 		}
+		float plotWidth = Width - Gutter - 6f;
+		List<Slot> slots = BuildSlots(present, memory, Mathf.FloorToInt(plotWidth / MinSlot));
 		chart.Clear();
 		chart.Add(0f, 0f, Width, ChartHeight, FrameBorder);
 		chart.Add(2f, 2f, Width - 4f, ChartHeight - 4f, FrameColor);
-		float plotWidth = Width - Gutter - 6f;
+		// Only what is in the container (or in the compared memory) gets a column: the width per column follows
+		// the count, so modded liquid registries of any size never push the chart out of the panel.
 		int n = Mathf.Max(1, slots.Count);
-		float slotW = Mathf.Max(4f, Mathf.Floor(plotWidth / (float)n / 2f) * 2f);
-		float colW = Mathf.Max(2f, slotW - 2f);
+		float slotW = Mathf.Clamp(Mathf.Floor(plotWidth / (float)n / 2f) * 2f, MinSlot, MaxSlot);
+		float colW = (slotW >= 6f) ? (slotW - 2f) : Mathf.Max(2f, slotW - 1f);
 		float x0 = 4f + Mathf.Floor((plotWidth - slotW * (float)n) / 4f) * 2f;
+		float plotLeft = 4f;
+		float plotRight = 4f + plotWidth;
 		float baseline = ChartHeight - BaselineInset;
 		float usable = baseline - PlotTop;
 		for (int g = 0; g < GridLines.Length; g++)
 		{
 			float y = baseline - Level(GridLines[g], usable);
-			for (float x = x0; x < x0 + slotW * (float)n; x += 6f)
+			for (float x = plotLeft; x < plotRight; x += 6f)
 			{
 				chart.Add(x, y, 2f, 2f, GridColor);
 			}
@@ -309,7 +316,9 @@ internal sealed class SpectrumView
 			}
 			Color kindColor = ScannerPanel.KindColor(ZoneOrder[z]);
 			float zx = x0 + (float)first * slotW;
-			chart.Add(zx, baseline + 2f, (float)count * slotW - 2f, 2f, kindColor);
+			// Flush with the outer edges of the first and last column of the group.
+			float inset = Mathf.Floor((slotW - colW) / 2f);
+			chart.Add(zx + inset, baseline + 2f, (float)(count - 1) * slotW + colW, 2f, kindColor);
 			zoneLabel.text = ZoneName(ZoneOrder[z]);
 			float labelWidth = Mathf.Ceil(zoneLabel.GetPreferredValues(zoneLabel.text).x) + 2f;
 			float lx = Mathf.Max(zx, labelCursor);
@@ -367,7 +376,7 @@ internal sealed class SpectrumView
 				chart.Add(slotX - 1f, my, Mathf.Min(slotW, colW + 2f) + 1f, 2f, MemoryColor);
 			}
 		}
-		// Purity thresholds of the present contaminants (dashed), chlorine part above 0.7 % striped.
+		// Purity thresholds of the present contaminants (dashed; chlorine limit in chlorine green).
 		foreach (Threshold threshold in Thresholds)
 		{
 			int index = slots.FindIndex((Slot s) => s.Id == threshold.Id);
@@ -378,19 +387,12 @@ internal sealed class SpectrumView
 			float slotX2 = x0 + (float)index * slotW;
 			float ty = baseline - Level(threshold.Percent, usable);
 			Color dash = threshold.Chlorine ? ChlorineColor : FishColor;
-			for (float dx = slotX2 - slotW; dx < slotX2 + slotW * 2f; dx += 4f)
+			// Only across the own column (2 px overhang), so it cannot be mistaken for a neighbour's limit.
+			float dashFrom = Mathf.Max(plotLeft, slotX2 + Mathf.Floor((slotW - colW) / 2f) - 2f);
+			float dashTo = Mathf.Min(plotRight, dashFrom + colW + 4f);
+			for (float dx = dashFrom; dx < dashTo; dx += 4f)
 			{
 				chart.Add(dx, ty, 2f, 2f, dash);
-			}
-			if (threshold.Chlorine && row2.Percentage > threshold.Percent)
-			{
-				float cx2 = slotX2 + Mathf.Floor((slotW - colW) / 2f);
-				float top = baseline - Mathf.Max(2f, Level(row2.Percentage, usable)) + 2f;
-				Color stripe = Color.Lerp(ScannerPanel.KindColor(ComponentKind.Pollutant), Color.white, 0.45f);
-				for (float sy = top + 2f; sy < ty; sy += 4f)
-				{
-					chart.Add(cx2, sy, colW, 2f, stripe);
-				}
 			}
 		}
 		chart.Commit();
@@ -807,7 +809,18 @@ internal sealed class SpectrumView
 		return hit;
 	}
 
-	private static List<Slot> BuildSlots()
+	/// <summary>Narrowest column (incl. gap) still readable as a bar; caps how many columns fit at all.</summary>
+	private const float MinSlot = 2f;
+
+	/// <summary>Widest column (incl. gap), so two or three liquids do not turn into fat blocks.</summary>
+	private const float MaxSlot = 24f;
+
+	/// <summary>
+	/// Columns for the liquids in the container plus those of the compared memory, grouped by category and kept
+	/// in registry order inside a group (stable positions while things are added). If more than <paramref name="max"/>
+	/// would be needed, the smallest shares are dropped; they stay listed in the rows below.
+	/// </summary>
+	private static List<Slot> BuildSlots(Dictionary<string, ComponentRow> present, IReadOnlyDictionary<string, double> memory, int max)
 	{
 		List<Slot> slots = new List<Slot>();
 		List<Liquid> liquids = Liquid.Liquids;
@@ -818,7 +831,12 @@ internal sealed class SpectrumView
 		for (int i = 0; i < liquids.Count; i++)
 		{
 			Liquid liquid = liquids[i];
-			if (liquid != null && !string.IsNullOrEmpty(liquid.identifier))
+			if (liquid == null || string.IsNullOrEmpty(liquid.identifier))
+			{
+				continue;
+			}
+			bool wanted = present.ContainsKey(liquid.identifier) || (memory != null && memory.TryGetValue(liquid.identifier, out double stored) && stored > 0.0);
+			if (wanted)
 			{
 				slots.Add(new Slot
 				{
@@ -827,6 +845,19 @@ internal sealed class SpectrumView
 					Registry = i
 				});
 			}
+		}
+		if (max > 0 && slots.Count > max)
+		{
+			double Share(Slot s)
+			{
+				if (present.TryGetValue(s.Id, out ComponentRow row))
+				{
+					return row.Percentage;
+				}
+				return (memory != null && memory.TryGetValue(s.Id, out double stored)) ? stored : 0.0;
+			}
+			slots.Sort((Slot a, Slot b) => Share(b).CompareTo(Share(a)));
+			slots.RemoveRange(max, slots.Count - max);
 		}
 		slots.Sort(delegate(Slot a, Slot b)
 		{
