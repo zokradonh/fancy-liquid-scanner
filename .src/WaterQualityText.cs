@@ -29,7 +29,12 @@ internal sealed class WaterQualityText : IDisposable
 			}
 		}
 
-		internal void Apply(string hexColor, int fontSize, bool translateLabel = false)
+		/// <summary>
+		/// Writes the vanilla "[TESTED]\n9.32%\nUnknown water" as one compact line
+		/// ("[TESTED] 9.32% · Unknown water"); the column wraps it to a second line only when it must.
+		/// The value part keeps the purity grade color in water mode.
+		/// </summary>
+		internal void Apply(string hexColor, bool translateLabel, string separator)
 		{
 			if (target == null)
 			{
@@ -42,22 +47,19 @@ internal sealed class WaterQualityText : IDisposable
 			string text = nativeText ?? string.Empty;
 			int num = text.IndexOf('\n');
 			coloredText = null;
-			if ((hexColor != null || fontSize > 0) && num >= 0 && num + 1 < text.Length)
+			if (num >= 0 && num + 1 < text.Length)
 			{
-				string text2 = text.Substring(num + 1);
+				string text2 = text.Substring(num + 1).Trim();
 				if (translateLabel)
 				{
 					text2 = L10n.WaterLabel(text2);
 				}
+				text2 = string.Join(separator, text2.Split(new char[1] { '\n' }, StringSplitOptions.RemoveEmptyEntries));
 				if (hexColor != null)
 				{
 					text2 = "<color=#" + hexColor + ">" + text2 + "</color>";
 				}
-				if (fontSize > 0)
-				{
-					text2 = "<size=" + fontSize + ">" + text2 + "</size>";
-				}
-				coloredText = text.Substring(0, num + 1) + text2;
+				coloredText = text.Substring(0, num).Trim() + " " + text2;
 				target.richText = true;
 				target.overrideColorTags = false;
 				target.text = coloredText;
@@ -129,7 +131,8 @@ internal sealed class WaterQualityText : IDisposable
 		labeled = new ResultText(labeledText);
 	}
 
-	internal void Refresh(GameItem item, bool waterMode, int fontSize)
+	/// <param name="twoLines">The column wraps: break between the values instead of leaving a " ·" at the line end.</param>
+	internal void Refresh(GameItem item, bool waterMode, bool twoLines = false)
 	{
 		string hexColor = null;
 		string hexColor2 = null;
@@ -150,8 +153,9 @@ internal sealed class WaterQualityText : IDisposable
 				}
 			}
 		}
-		tested.Apply(hexColor, waterMode ? fontSize : 0);
-		labeled.Apply(hexColor2, waterMode ? fontSize : 0, waterMode);
+		string separator = twoLines ? "\n" : " · ";
+		tested.Apply(hexColor, false, separator);
+		labeled.Apply(hexColor2, waterMode, separator);
 	}
 
 	private static string ColorForPurity(int purity)

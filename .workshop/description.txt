@@ -11,7 +11,7 @@ A reworked liquid scanner that shows far more about every liquid at a glance.
 [/list]
 
 [h2]For modders[/h2]
-Other mods can add their own reactions and row hints through the public hook [i]FancyLiquidScanner.ScannerRecipes.Collect[/i].
+Other mods can add their own reactions and row hints through the public hook [i]FancyLiquidScanner.ScannerRecipes.Collect[/i], and exact forecast cards for them through [i]ScannerRecipes.CollectForecasts[/i].
 Source code: [url=https://github.com/zokradonh/fancy-liquid-scanner]github.com/zokradonh/fancy-liquid-scanner[/url]
 
 [h2]Notes[/h2]

@@ -33,6 +33,11 @@ internal sealed class ReactionForecast
 
 	internal string TitleKey;
 
+	/// <summary>Mod reactions: their own title (null = TitleKey with the product) and extra tooltip lines.</summary>
+	internal string Title;
+
+	internal string Note;
+
 	internal string Product;
 
 	internal float From;
@@ -100,6 +105,10 @@ internal sealed class ReactionForecast
 		internal float To;
 
 		internal bool Productive;
+
+		internal string Title;
+
+		internal string Note;
 
 		/// <summary>For decay models: the productive model whose card shows the loss.</summary>
 		internal string LossOf;
@@ -286,9 +295,65 @@ internal sealed class ReactionForecast
 		new Model { Key = "methylol", Subject = "methylol", Solvent = null, TitleKey = "rx_reaction", Product = "fanta", From = 110f, To = 130f, Productive = true, Step = Methylol }
 	};
 
-	/// <summary>Cards for every productive reaction that runs in the coming second.</summary>
-	internal static List<ReactionForecast> Predict(IReadOnlyList<ComponentRow> rows, double temperature)
+	/// <summary>A reaction of another mod (<see cref="ScannerRecipes.CollectForecasts"/>) as a model.</summary>
+	private static Model FromMod(RecipeResult.Forecast mod)
 	{
+		Dictionary<string, long> changes = new Dictionary<string, long>();
+		bool failed = false;
+		return new Model
+		{
+			Key = mod.Key,
+			Subject = mod.Subject,
+			TitleKey = "rx_reaction",
+			Title = mod.Title,
+			Note = mod.Tooltip,
+			Product = mod.Product,
+			From = mod.From,
+			To = mod.To,
+			Productive = true,
+			Step = delegate(Dictionary<string, long> a, double temp, Dictionary<string, long> d)
+			{
+				if (failed)
+				{
+					return false;
+				}
+				changes.Clear();
+				try
+				{
+					if (!mod.Step(a, temp, changes))
+					{
+						return false;
+					}
+				}
+				catch (Exception ex)
+				{
+					// One broken step must not stall the scanner: drop it for this forecast.
+					failed = true;
+					ScannerRecipes.Warn(ex);
+					return false;
+				}
+				foreach (KeyValuePair<string, long> pair in changes)
+				{
+					// Never below zero, like the game's tags.
+					Add(a, d, pair.Key, Math.Max(pair.Value, -Get(a, pair.Key)));
+				}
+				return d.Count > 0;
+			}
+		};
+	}
+
+	/// <summary>Cards for every productive reaction that runs in the coming second.</summary>
+	internal static List<ReactionForecast> Predict(IReadOnlyList<ComponentRow> rows, double temperature, RecipeResult recipes)
+	{
+		List<Model> models = new List<Model>(Models);
+		if (recipes != null)
+		{
+			// Mod reactions run in postfixes of HandleTemperatureReaction: after the game's.
+			foreach (RecipeResult.Forecast mod in recipes.Forecasts)
+			{
+				models.Add(FromMod(mod));
+			}
+		}
 		List<ReactionForecast> result = new List<ReactionForecast>();
 		Dictionary<string, long> amounts = new Dictionary<string, long>();
 		foreach (ComponentRow row in rows)
@@ -299,7 +364,7 @@ internal sealed class ReactionForecast
 			}
 		}
 		Dictionary<string, long> start = new Dictionary<string, long>(amounts);
-		int n = Models.Length;
+		int n = models.Count;
 		Dictionary<string, long>[] first = new Dictionary<string, long>[n];
 		Dictionary<string, long>[] total = new Dictionary<string, long>[n];
 		int[] lastTick = new int[n];
@@ -317,7 +382,7 @@ internal sealed class ReactionForecast
 				Dictionary<string, long> delta = (tick == 0) ? new Dictionary<string, long>() : scratch;
 				delta.Clear();
 				// Decay keeps going on its own; it only counts while a reaction it spoils is running.
-				if (!Models[m].Step(amounts, temperature, delta))
+				if (!models[m].Step(amounts, temperature, delta))
 				{
 					continue;
 				}
@@ -325,7 +390,7 @@ internal sealed class ReactionForecast
 				{
 					first[m] = delta;
 				}
-				if (Models[m].Productive)
+				if (models[m].Productive)
 				{
 					productive = true;
 					lastTick[m] = tick;
@@ -342,7 +407,7 @@ internal sealed class ReactionForecast
 		}
 		for (int m = 0; m < n; m++)
 		{
-			Model model = Models[m];
+			Model model = models[m];
 			if (!model.Productive || first[m] == null)
 			{
 				continue;
@@ -356,6 +421,8 @@ internal sealed class ReactionForecast
 				Product = model.Product,
 				From = model.From,
 				To = model.To,
+				Title = model.Title,
+				Note = model.Note,
 				Seconds = lastTick[m] + 1
 			};
 			foreach (KeyValuePair<string, long> pair in total[m])
@@ -365,7 +432,7 @@ internal sealed class ReactionForecast
 			}
 			for (int k = 0; k < n; k++)
 			{
-				if (Models[k].LossOf == null || first[k] == null || Array.IndexOf(Models[k].LossOf.Split('|'), model.Key) < 0)
+				if (models[k].LossOf == null || first[k] == null || Array.IndexOf(models[k].LossOf.Split('|'), model.Key) < 0)
 				{
 					continue;
 				}

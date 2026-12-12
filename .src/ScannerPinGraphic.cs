@@ -11,14 +11,18 @@ public sealed class ScannerPinGraphic : MaskableGraphic
 	{
 		vh.Clear();
 		Rect rect = this.rectTransform.rect;
+		// Drawn in screen pixels: on a pixel-perfect canvas scaled below 1 (0.75 at 1440x810) a 1-unit
+		// stroke is 0.75 px and both of its edges can snap to the same pixel row, so the bar vanished.
+		Canvas root = canvas;
+		float u = (root != null && root.scaleFactor > 0f) ? Mathf.Max(1f, 1f / root.scaleFactor) : 1f;
 		float x = rect.center.x;
 		float y = rect.center.y;
-		Quad(vh, x - 5f, y + 5f, 10f, 1f);
-		Quad(vh, x - 1f, y + 2f, 2f, 1f);
-		Quad(vh, x - 2f, y + 1f, 4f, 1f);
-		Quad(vh, x - 3f, y, 6f, 1f);
-		Quad(vh, x - 4f, y - 1f, 8f, 1f);
-		Quad(vh, x - 1f, y - 6f, 2f, 5f);
+		Quad(vh, x - 5f * u, y + 5f * u, 10f * u, u);
+		Quad(vh, x - u, y + 2f * u, 2f * u, u);
+		Quad(vh, x - 2f * u, y + u, 4f * u, u);
+		Quad(vh, x - 3f * u, y, 6f * u, u);
+		Quad(vh, x - 4f * u, y - u, 8f * u, u);
+		Quad(vh, x - u, y - 6f * u, 2f * u, 5f * u);
 	}
 
 	private void Quad(VertexHelper vh, float x, float y, float w, float h)

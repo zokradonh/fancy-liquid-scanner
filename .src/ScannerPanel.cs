@@ -118,12 +118,27 @@ internal sealed class ScannerPanel : IDisposable
 
 		private readonly TextAlignmentOptions alignment;
 
+		private readonly bool wrapping;
+
+		private readonly TextOverflowModes overflow;
+
+		private readonly bool richText;
+
+		private readonly float fontSizeMin;
+
+		private readonly float fontSizeMax;
+
 		internal TextState(TextMeshProUGUI target)
 		{
 			text = target;
 			fontSize = target.fontSize;
 			autoSizing = target.enableAutoSizing;
 			alignment = target.alignment;
+			wrapping = target.enableWordWrapping;
+			overflow = target.overflowMode;
+			richText = target.richText;
+			fontSizeMin = target.fontSizeMin;
+			fontSizeMax = target.fontSizeMax;
 		}
 
 		internal void Restore()
@@ -133,6 +148,11 @@ internal sealed class ScannerPanel : IDisposable
 				text.fontSize = fontSize;
 				text.enableAutoSizing = autoSizing;
 				text.alignment = alignment;
+				text.enableWordWrapping = wrapping;
+				text.overflowMode = overflow;
+				text.richText = richText;
+				text.fontSizeMin = fontSizeMin;
+				text.fontSizeMax = fontSizeMax;
 			}
 		}
 	}
@@ -358,9 +378,45 @@ internal sealed class ScannerPanel : IDisposable
 
 	private bool Comparing => ScannerMemory.Compare && ScannerMemory.HasValue;
 
-	private float RowHeight => 22f * (float)FontSize / 13f * (float)RowSpacing / 100f;
+	/// <summary>Rounded to whole screen pixels: fractional rows put thin strokes (the minus of "−1 uL")
+	/// between two pixel rows, where the scaled canvas (0.75 at 1440x810) lost them.</summary>
+	private float RowHeight => Mathf.Max(pixelUnit, SnapToPixel(22f * (float)FontSize / 13f * (float)RowSpacing / 100f));
 
-	private float HeaderHeight => Mathf.Round(14f * (float)FontSize / 13f);
+	/// <summary>Canvas units per screen pixel (1 / scaleFactor); refreshed on every render.</summary>
+	private float pixelUnit = 1f;
+
+	private float SnapToPixel(float value)
+	{
+		// Up, never down: a text box even a little lower than its line is truncated to nothing by TMP.
+		return Mathf.Ceil(value / pixelUnit - 0.01f) * pixelUnit;
+	}
+
+	// Compact header: title and fill level share one line, tested / labeled sit side by side below it.
+	private const float TitleLineHeight = 24f;
+	private const float TestLineHeight = 16f;
+
+	/// <summary>Height of the tested / labeled columns: one line, or two when a column has to wrap.</summary>
+	private float testBlockHeight = TestLineHeight;
+
+	/// <summary>Distance from the screen top to the first spectrum line.</summary>
+	private float TopBlock => 48f + testBlockHeight;
+
+	/// <summary>Vertical center of the title line, in the coordinates of the title text's parent.</summary>
+	private float headerLineY;
+
+	// Chemical properties (euphoria, toxicity, ...): a wrapping flow of icon + text, as many per line as fit.
+	private const float EffectLineHeight = 16f;
+	private const float EffectLineGap = 2f;
+	private const float EffectGap = 12f;
+	private const float EffectIcon = 14f;
+	private const float EffectWidth = 312f;
+	private readonly List<(RectTransform Effect, RectTransform Icon, TextMeshProUGUI Text, float X, int Line, float TextWidth)> effectPlacements = new List<(RectTransform, RectTransform, TextMeshProUGUI, float, int, float)>();
+	private float effectsHeight;
+	private float effectsBottomY;
+	private readonly List<Behaviour> disabledLayouts = new List<Behaviour>();
+	private readonly HashSet<RectTransform> styledEffects = new HashSet<RectTransform>();
+
+	private float HeaderHeight => SnapToPixel(Mathf.Round(14f * (float)FontSize / 13f));
 
 	/// <summary>The original layout had a 24 px "Composition" heading above the rows; the spectrum replaced it.
 	/// The shell is that much shorter, the row area keeps its size.</summary>
@@ -614,24 +670,43 @@ internal sealed class ScannerPanel : IDisposable
 		}
 		TextMeshProUGUI val = ((chem != null) ? chem.testedTMP : water.testedTMP);
 		TextMeshProUGUI val2 = ((chem != null) ? chem.labelTMP : water.labelTMP);
-		MoveText(val, -79f, 131f, 154f, 60f, 12f);
-		MoveText(val2, 79f, 131f, 154f, 60f, 12f);
+		MoveText(val, -79f, 131f, 154f, TestLineHeight, 12f);
+		MoveText(val2, 79f, 131f, 154f, TestLineHeight, 12f);
+		CompactText(val, wrap: true);
+		CompactText(val2, wrap: true);
 		waterQualityText = new WaterQualityText(val, val2);
 		if (chem != null)
 		{
-			MoveText(chem.productNameTMP, 0f, 205f, 312f, 32f, 18f);
-			MoveText(chem.totalVolumeTMP, 0f, 180f, 300f, 18f, 11f);
+			MoveText(chem.productNameTMP, 0f, 205f, 200f, TitleLineHeight, 17f);
+			MoveText(chem.totalVolumeTMP, 0f, 180f, 100f, TitleLineHeight, 12f);
+			CompactText(chem.productNameTMP, wrap: false);
+			CompactText(chem.totalVolumeTMP, wrap: false);
+			chem.totalVolumeTMP.richText = true;
 			MoveEffectGroup("chemPropertyGroup", -19.59265f, -197f);
 			MoveEffectGroup("ChemPropertyTMP", -3.09265f, -197f);
+			Transform effectGroup = vanillaPanel.Find("chemPropertyGroup");
+			if (effectGroup != null)
+			{
+				// The vanilla group lays out two big cells per line; the flow in PositionEffects replaces it.
+				foreach (Behaviour behaviour in effectGroup.GetComponents<Behaviour>())
+				{
+					if (behaviour is ILayoutController && behaviour.enabled)
+					{
+						behaviour.enabled = false;
+						disabledLayouts.Add(behaviour);
+					}
+				}
+			}
 		}
 		else
 		{
 			waterHeaderRoot = Own("WaterHeading", vanillaPanel);
-			Center(waterHeaderRoot, 0f, 187f, 312f, 60f);
-			waterHeading = Text(waterHeaderRoot, "ItemName", 18f, AccentTextColor, TextAlignmentOptions.Center);
-			Center(waterHeading.rectTransform, 0f, 12f, 312f, 32f);
-			waterVolume = Text(waterHeaderRoot, "TotalVolume", 11f, BodyTextColor, TextAlignmentOptions.Center);
-			Center(waterVolume.rectTransform, 0f, -13f, 300f, 18f);
+			Center(waterHeaderRoot, 0f, 187f, 312f, TitleLineHeight);
+			waterHeading = Text(waterHeaderRoot, "ItemName", 17f, AccentTextColor, TextAlignmentOptions.MidlineLeft);
+			Center(waterHeading.rectTransform, 0f, 0f, 200f, TitleLineHeight);
+			waterVolume = Text(waterHeaderRoot, "TotalVolume", 12f, BodyTextColor, TextAlignmentOptions.MidlineRight);
+			waterVolume.richText = true;
+			Center(waterVolume.rectTransform, 0f, 0f, 100f, TitleLineHeight);
 		}
 		RectTransform val3 = Own("Composition", vanillaPanel);
 		compositionRoot = val3.gameObject;
@@ -705,7 +780,7 @@ internal sealed class ScannerPanel : IDisposable
 			if (latest != null)
 			{
 				GameItem item = (chem != null) ? chem.currentScannedItem : water?.currentWaterContainer;
-				ScannerMemory.Store(latest, L10n.ItemHeading(item));
+				ScannerMemory.Store(latest, L10n.DisplayName(item));
 			}
 		});
 		memoryRecall.onClick.AddListener((UnityAction)ScannerMemory.ToggleCompare);
@@ -832,7 +907,8 @@ internal sealed class ScannerPanel : IDisposable
 			}
 		}
 		row.Delta.gameObject.SetActive(text.Length > 0);
-		row.Delta.text = text;
+		row.Delta.richText = true;
+		row.Delta.text = BoldSign(text);
 		row.Delta.fontSize = Mathf.Max(9, FontSize - 2);
 		row.DeltaColor = (value >= 0.0) ? (Color)new Color32(111, 191, 90, byte.MaxValue) : (Color)new Color32(224, 137, 106, byte.MaxValue);
 		row.Delta.color = row.DeltaColor;
@@ -859,7 +935,23 @@ internal sealed class ScannerPanel : IDisposable
 
 	private string MemoryTotalSuffix(CompositionSnapshot snapshot)
 	{
-		return Comparing ? ("  ·  " + L10n.T("mem_delta", Signed(snapshot.TotalUl - ScannerMemory.TotalUl))) : string.Empty;
+		return Comparing ? (" · " + BoldSign(L10n.T("mem_delta", Signed(snapshot.TotalUl - ScannerMemory.TotalUl)))) : string.Empty;
+	}
+
+	/// <summary>The minus is one thin stroke; bold keeps it visible at small sizes on the scaled canvas.</summary>
+	private static string BoldSign(string text)
+	{
+		return text.Replace("−", "<b>−</b>");
+	}
+
+	/// <summary>Container capacity in uL, 0 when it has none (the fill level then shows the amount only).</summary>
+	private static long Capacity(GameItem item)
+	{
+		if (item == null || !item.IsTag("LIQUID_CONTAINER_TAG"))
+		{
+			return 0L;
+		}
+		return item.ReadTagInt("LIQUID_CONTAINER_CAPACITY");
 	}
 
 	internal void Render(CompositionSnapshot snapshot)
@@ -869,6 +961,14 @@ internal sealed class ScannerPanel : IDisposable
 			return;
 		}
 		latest = snapshot;
+		Canvas rootCanvas = vanillaPanel.GetComponentInParent<Canvas>();
+		rootCanvas = (rootCanvas != null) ? rootCanvas.rootCanvas : null;
+		float unit = (rootCanvas != null && rootCanvas.scaleFactor > 0f) ? (1f / rootCanvas.scaleFactor) : 1f;
+		if (!Mathf.Approximately(unit, pixelUnit))
+		{
+			pixelUnit = unit;
+			layoutKey = null;
+		}
 		if (!pinsLoaded)
 		{
 			pinsLoaded = true;
@@ -1037,7 +1137,7 @@ internal sealed class ScannerPanel : IDisposable
 			if (!pinnedRow && r == pinnedCount && pinnedCount > 0)
 			{
 				pinnedListHeight = listY;
-				listY += 6f;
+				listY += SnapToPixel(6f);
 			}
 			if (!pinnedRow && list[r].Kind != lastKind)
 			{
@@ -1050,7 +1150,36 @@ internal sealed class ScannerPanel : IDisposable
 		}
 		listHeight = listY;
 		groupCount = headers.Count;
+		waterQualityText.Refresh(val, chem == null || val == null || !val.IsTag("CHEM_ITEM_TAG"));
+		string fill = L10n.FormatFill(snapshot.TotalUl, Capacity(val)) + MemoryTotalSuffix(snapshot);
+		if (chem != null)
+		{
+			chem.totalVolumeTMP.text = fill;
+			if (chem.productNameTMP != null)
+			{
+				chem.productNameTMP.text = L10n.DisplayName(val);
+			}
+		}
+		if (waterHeading != null)
+		{
+			waterHeading.text = L10n.DisplayName(val);
+			waterVolume.text = fill;
+		}
+		testBlockHeight = MeasureTestBlock();
+		if (testBlockHeight > TestLineHeight)
+		{
+			waterQualityText.Refresh(val, chem == null || val == null || !val.IsTag("CHEM_ITEM_TAG"), twoLines: true);
+		}
+		MeasureEffects();
 		Layout(list.Count);
+		if (chem != null)
+		{
+			PlaceHeader(chem.productNameTMP, chem.totalVolumeTMP);
+		}
+		else
+		{
+			PlaceHeader(waterHeading, waterVolume);
+		}
 		while (groupHeaders.Count < headers.Count)
 		{
 			groupHeaders.Add(Text(content, "GroupHeader" + groupHeaders.Count, 10f, BodyTextColor, TextAlignmentOptions.MidlineLeft));
@@ -1071,20 +1200,6 @@ internal sealed class ScannerPanel : IDisposable
 		PositionAction((chem != null) ? chem.matchButton : water.matchButton);
 		PositionAction((chem != null) ? chem.confrontButton : water.confrontButton);
 		scrollHint.tooltipText = ((listHeight > viewHeight) ? L10n.T("scroll_hint") : string.Empty);
-		waterQualityText.Refresh(val, chem == null || val == null || !val.IsTag("CHEM_ITEM_TAG"), FontSize);
-		if (chem != null)
-		{
-			chem.totalVolumeTMP.text = L10n.T("total_volume", snapshot.TotalVolumeText) + MemoryTotalSuffix(snapshot);
-		}
-		if (chem != null && chem.productNameTMP != null)
-		{
-			chem.productNameTMP.text = L10n.ItemHeading(val);
-		}
-		if (waterHeading != null)
-		{
-			waterHeading.text = L10n.ItemHeading(val);
-			waterVolume.text = L10n.T("total_volume", snapshot.TotalVolumeText) + MemoryTotalSuffix(snapshot);
-		}
 		long evaporativeUl = 0L;
 		foreach (ComponentRow evapRow in snapshot.Rows)
 		{
@@ -1505,10 +1620,15 @@ internal sealed class ScannerPanel : IDisposable
 	private void Layout(int rowCount)
 	{
 		bool hasBottomAction = HasBottomAction;
-		bool flag = chem != null && HasChemicalEffects();
+		bool flag = chem != null && effectsHeight > 0f;
 		float num = (hasBottomAction ? 0f : 70f);
-		float num2 = ((chem != null && !flag) ? 65f : 0f);
-		string text = fixedHeightSetting.Value + "|" + ShellHeight + "|" + hasBottomAction + "|" + flag + "|" + FontSize + "|" + RowSpacing + "|" + pinnedCount + "|" + rowCount + "|" + template.font.GetInstanceID() + "|" + spectrumHeight + "|" + listHeight + "|" + pinnedListHeight;
+		// Room the old header used and the compact one does not: tested / labeled in one or two lines
+		// instead of three, the fill level on the title line.
+		float headerSaved = 145f - TopBlock;
+		// Space between the screen bottom and the rows: margin, and the property flow with its divider.
+		float bottomBlock = (flag ? (effectsHeight + 15f) : 6f);
+		float screenBottomInset = (hasBottomAction ? 114f : 69f);
+		string text = fixedHeightSetting.Value + "|" + ShellHeight + "|" + hasBottomAction + "|" + effectsHeight + "|" + testBlockHeight + "|" + FontSize + "|" + RowSpacing + "|" + pinnedCount + "|" + rowCount + "|" + template.font.GetInstanceID() + "|" + spectrumHeight + "|" + listHeight + "|" + pinnedListHeight;
 		if (layoutKey == text)
 		{
 			return;
@@ -1518,7 +1638,7 @@ internal sealed class ScannerPanel : IDisposable
 		float num5 = ((water != null) ? 804f : 744f) + spectrumHeight;
 		float num6 = 220f;
 		float num7 = Mathf.Clamp(listHeight, 2f * RowHeight, 6f * RowHeight + (float)groupCount * HeaderHeight + ((pinnedCount > 0) ? 6f : 0f));
-		float num8 = ((chem != null) ? 451f : 549f) + num7 + (flag ? 65f : 0f) - num + spectrumHeight - HeadingSaved;
+		float num8 = ((chem != null) ? (num7 + 125f + screenBottomInset + TopBlock + spectrumHeight + bottomBlock) : (549f + num7 - num + spectrumHeight - HeadingSaved - headerSaved));
 		float num9 = (fixedHeightSetting.Value ? ((float)ShellHeight) : Mathf.Clamp(num8, num4, num5));
 		if (fixedHeightSetting.Value && water != null)
 		{
@@ -1533,31 +1653,26 @@ internal sealed class ScannerPanel : IDisposable
 			chemicalArt.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, num9 - num11 - num12);
 			chemicalArt.anchoredPosition = new Vector2(0f, (num11 - num12) * 0.5f);
 		}
-		viewHeight = ((chem != null) ? (180f + num + num2 + num10) : (num9 - 549f + num)) - spectrumHeight + HeadingSaved;
+		viewHeight = (num9 - 549f + num) - spectrumHeight + HeadingSaved + headerSaved;
 		if (chem != null)
 		{
 			Center(screen, 0f, 1f - num * 0.5f + 6f, 348f, 450f + num + num10);
 			LayoutScreenSurround();
-			PositionLine("TitleDivider", 0f, 156f + (num + num10) * 0.5f, 344f, 2f);
-			PositionLine("TestDivider", 0f, 84f + (num + num10) * 0.5f, 344f, 2f);
-			Center(chem.productNameTMP.rectTransform, 0f, 205f + num10 * 0.5f, 312f, 32f);
-			Center(chem.totalVolumeTMP.rectTransform, 0f, 180f + num10 * 0.5f, 300f, 18f);
-			Center(chem.testedTMP.rectTransform, -79f, 131f + num10 * 0.5f, 154f, 60f);
-			Center(chem.labelTMP.rectTransform, 79f, 131f + num10 * 0.5f, 154f, 60f);
-			Center((RectTransform)compositionRoot.transform, 0f, -24f + num10 * 0.5f, 320f, 222f);
+			float top = 232f + num10 * 0.5f;
+			float screenBottom = (0f - num9) * 0.5f + screenBottomInset;
+			LayoutHeader(top, 344f);
+			headerLineY = top - 25f;
+			Center((RectTransform)compositionRoot.transform, 0f, top - TopBlock - 111f, 320f, 222f);
+			effectsBottomY = screenBottom + 6f;
 			((Component)screen.Find("BLS_EffectDivider")).gameObject.SetActive(flag);
-			PositionLine("EffectDivider", 0f, -155f - (num + num10) * 0.5f, 344f, 2f);
+			PositionLineAbs("EffectDivider", effectsBottomY + effectsHeight + 5f, 344f);
+			viewHeight = top - TopBlock - spectrumHeight - (screenBottom + bottomBlock);
 		}
-		if (chem != null)
+		if (water != null && hasBottomAction)
 		{
-			// The legend line of the original layout is gone; its 18 px go to the rows.
-			viewHeight += 18f;
-		}
-		if (hasBottomAction && (water != null || !flag))
-		{
-			float num17 = num9 * 0.5f - ((water != null) ? 365f : 294f);
+			float num17 = num9 * 0.5f - 365f;
 			float num18 = (0f - num9) * 0.5f + 114f;
-			viewHeight = Mathf.Max(0f, num17 - num18 - 18f - spectrumHeight + HeadingSaved);
+			viewHeight = Mathf.Max(0f, num17 - num18 - 18f - spectrumHeight + HeadingSaved + headerSaved);
 		}
 		float num20 = ((pinnedCount > 0 && pinnedCount < rowCount) ? 6f : 0f);
 		viewHeight = Mathf.Max(viewHeight, Mathf.Min(listHeight, 2f * RowHeight));
@@ -1582,7 +1697,7 @@ internal sealed class ScannerPanel : IDisposable
 		if (water != null)
 		{
 			float num21 = spectrumHeight + viewHeight + 2f;
-			float num22 = 127f + num21 + 8f;
+			float num22 = 127f - headerSaved + num21 + 8f;
 			float num23 = num9 * 0.5f - num6;
 			vanillaPanel.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, num9);
 			float num24 = (hasBottomAction ? 0f : (-21f));
@@ -1592,14 +1707,11 @@ internal sealed class ScannerPanel : IDisposable
 			float num26 = (hasBottomAction ? 10f : 0f);
 			Center(screen, 0f, num23 - num22 * 0.5f + 6f + num26 * 0.5f, 336f, num22 + 36f - num26);
 			LayoutScreenSurround();
-			PositionLine("TitleDivider", 0f, num22 * 0.5f - 51f - num26 * 0.5f, 332f, 2f);
-			PositionLine("TestDivider", 0f, num22 * 0.5f - 123f - num26 * 0.5f, 332f, 2f);
-			Center(waterHeaderRoot, 0f, num23 - 21f + 6f, 312f, 60f);
-			Center(waterHeading.rectTransform, 0f, 12f, 312f, 32f);
-			Center(waterVolume.rectTransform, 0f, -13f, 300f, 18f);
-			Center(water.testedTMP.rectTransform, -79f, num23 - 83f + 6f, 154f, 60f);
-			Center(water.labelTMP.rectTransform, 79f, num23 - 83f + 6f, 154f, 60f);
-			Center((RectTransform)compositionRoot.transform, 0f, num23 - 127f - num21 * 0.5f + 6f, 320f, num21);
+			float waterTop = num23 + 24f;
+			LayoutHeader(waterTop, 332f);
+			Center(waterHeaderRoot, 0f, waterTop - 25f, 312f, TitleLineHeight);
+			headerLineY = 0f;
+			Center((RectTransform)compositionRoot.transform, 0f, waterTop - TopBlock - num21 * 0.5f, 320f, num21);
 		}
 		if (!hasBottomAction)
 		{
@@ -1707,33 +1819,176 @@ internal sealed class ScannerPanel : IDisposable
 		Center((RectTransform)screen.Find("BLS_" + name), x, y, width, height);
 	}
 
-	private void PositionEffects()
+	/// <summary>Places a screen divider at a panel y (the screen's own center may be anywhere).</summary>
+	private void PositionLineAbs(string name, float panelY, float width)
 	{
+		PositionLine(name, 0f, panelY - screen.anchoredPosition.y, width, 2f);
+	}
+
+	/// <summary>Dividers and the tested / labeled columns below the title line; top = screen top in panel coordinates.</summary>
+	private void LayoutHeader(float top, float lineWidth)
+	{
+		PositionLineAbs("TitleDivider", top - 41f, lineWidth);
+		PositionLineAbs("TestDivider", top - 45f - testBlockHeight, lineWidth);
+		TextMeshProUGUI tested = (chem != null) ? chem.testedTMP : water.testedTMP;
+		TextMeshProUGUI labeled = (chem != null) ? chem.labelTMP : water.labelTMP;
+		float y = top - 43f - testBlockHeight * 0.5f;
+		Center(tested.rectTransform, -79f, y, 150f, testBlockHeight);
+		Center(labeled.rectTransform, 79f, y, 150f, testBlockHeight);
+		tested.alignment = TextAlignmentOptions.Center;
+		labeled.alignment = TextAlignmentOptions.Center;
+	}
+
+	/// <summary>Title left, fill level right on one line; the title gets what the fill level leaves.</summary>
+	private void PlaceHeader(TextMeshProUGUI title, TextMeshProUGUI volume)
+	{
+		if (title == null || volume == null)
+		{
+			return;
+		}
+		float volumeWidth = Mathf.Min(170f, volume.GetPreferredValues(volume.text, 999f, TitleLineHeight).x + 2f);
+		float titleWidth = 312f - volumeWidth - 8f;
+		Center(volume.rectTransform, 156f - volumeWidth * 0.5f, headerLineY, volumeWidth, TitleLineHeight);
+		Center(title.rectTransform, -156f + titleWidth * 0.5f, headerLineY, titleWidth, TitleLineHeight);
+		title.alignment = TextAlignmentOptions.MidlineLeft;
+		// A long custom name from the labeler shrinks a little before it is cut.
+		title.enableAutoSizing = true;
+		title.fontSizeMax = 17f;
+		title.fontSizeMin = 12f;
+		volume.alignment = TextAlignmentOptions.MidlineRight;
+	}
+
+	/// <summary>One line if both columns fit unwrapped, else two.</summary>
+	private float MeasureTestBlock()
+	{
+		TextMeshProUGUI tested = (chem != null) ? chem.testedTMP : water.testedTMP;
+		TextMeshProUGUI labeled = (chem != null) ? chem.labelTMP : water.labelTMP;
+		bool fits = Fits(tested) && Fits(labeled);
+		return fits ? TestLineHeight : 34f;
+	}
+
+	private static bool Fits(TextMeshProUGUI text)
+	{
+		return text == null || string.IsNullOrEmpty(text.text) || text.GetPreferredValues(text.text, 9999f, 99f).x <= 148f;
+	}
+
+	/// <summary>
+	/// Lays the active chemical properties out as a wrapping flow (icon + text, as wide as the text),
+	/// so one property costs one 16 px line and any number of them still fits. Sets <see cref="effectsHeight"/>;
+	/// <see cref="PositionEffects"/> places them once the layout knows where the screen ends.
+	/// </summary>
+	private void MeasureEffects()
+	{
+		effectPlacements.Clear();
+		effectsHeight = 0f;
 		if (chem == null)
 		{
 			return;
 		}
-		Transform obj = vanillaPanel.Find("chemPropertyGroup");
-		RectTransform val = (obj as RectTransform);
-		if (val == null)
+		RectTransform group = vanillaPanel.Find("chemPropertyGroup") as RectTransform;
+		if (group == null || !group.gameObject.activeSelf)
 		{
 			return;
 		}
-		int num = 0;
-		foreach (Transform item in (Transform)val)
+		float x = 0f;
+		int line = 0;
+		foreach (Transform child in (Transform)group)
 		{
-			if (item.gameObject.activeSelf)
+			RectTransform effect = child as RectTransform;
+			if (effect == null || !effect.gameObject.activeSelf)
 			{
-				num++;
+				continue;
+			}
+			ChemScannerEffect component = effect.GetComponent<ChemScannerEffect>();
+			TextMeshProUGUI text = (component != null) ? component.effectTMP : effect.GetComponentInChildren<TextMeshProUGUI>(true);
+			RectTransform icon = null;
+			foreach (Transform part in (Transform)effect)
+			{
+				if (part is RectTransform partRect && (text == null || partRect != text.rectTransform))
+				{
+					icon = partRect;
+					break;
+				}
+			}
+			if (styledEffects.Add(effect))
+			{
+				Remember(effect);
+				if (icon != null)
+				{
+					Remember(icon);
+				}
+				if (text != null)
+				{
+					Remember(text.rectTransform);
+					originalTextStyles.Add(new TextState(text));
+				}
+			}
+			float textWidth = 0f;
+			if (text != null)
+			{
+				text.enableAutoSizing = false;
+				text.fontSize = 11f;
+				text.enableWordWrapping = false;
+				text.overflowMode = TextOverflowModes.Ellipsis;
+				text.alignment = TextAlignmentOptions.MidlineLeft;
+				textWidth = Mathf.Ceil(text.GetPreferredValues(text.text ?? string.Empty, 9999f, EffectLineHeight).x) + 2f;
+			}
+			float width = Mathf.Min(EffectWidth, EffectIcon + 4f + textWidth);
+			if (x > 0f && x + width > EffectWidth)
+			{
+				line++;
+				x = 0f;
+			}
+			effectPlacements.Add((effect, icon, text, x, line, Mathf.Min(textWidth, EffectWidth - EffectIcon - 4f)));
+			x += width + EffectGap;
+		}
+		if (effectPlacements.Count > 0)
+		{
+			effectsHeight = (float)(line + 1) * EffectLineHeight + (float)line * EffectLineGap;
+		}
+	}
+
+	private void PositionEffects()
+	{
+		if (chem == null || effectPlacements.Count == 0)
+		{
+			return;
+		}
+		RectTransform group = vanillaPanel.Find("chemPropertyGroup") as RectTransform;
+		if (group == null)
+		{
+			return;
+		}
+		// Each line is centered; the last item of a line tells its width.
+		Dictionary<int, float> lineWidths = new Dictionary<int, float>();
+		foreach (var placement in effectPlacements)
+		{
+			lineWidths[placement.Line] = placement.X + EffectIcon + 4f + placement.TextWidth;
+		}
+		Center(group, 0f, effectsBottomY + effectsHeight * 0.5f, EffectWidth, effectsHeight);
+		foreach (var placement in effectPlacements)
+		{
+			float lineOffset = Mathf.Round((EffectWidth - lineWidths[placement.Line]) * 0.5f);
+			TopLeft(placement.Effect, lineOffset + placement.X, 0f - (float)placement.Line * (EffectLineHeight + EffectLineGap), EffectIcon + 4f + placement.TextWidth, EffectLineHeight);
+			if (placement.Icon != null)
+			{
+				LeftMiddle(placement.Icon, 0f, EffectIcon, EffectIcon);
+			}
+			if (placement.Text != null)
+			{
+				LeftMiddle(placement.Text.rectTransform, EffectIcon + 4f, placement.TextWidth, EffectLineHeight);
 			}
 		}
-		// The group lays effects out side by side (two per row in game), so two effects are still ONE row.
-		// Counting effects instead of rows lifted "Euphoria + Toxicity" 24 px into the divider line.
-		int perRow = EffectsPerRow(val);
-		int effectRows = (num + perRow - 1) / perRow;
-		float num2 = ((effectRows <= 1) ? (-209.35f) : (-185f)) - (HasBottomAction ? 0f : 70f) + 6f;
-		Rect rect = vanillaPanel.rect;
-		val.anchoredPosition = new Vector2(-19.59265f, num2 - (rect.height - 714f) * 0.5f);
+	}
+
+	private static void LeftMiddle(RectTransform rect, float x, float width, float height)
+	{
+		Vector2 anchor = new Vector2(0f, 0.5f);
+		rect.anchorMin = anchor;
+		rect.anchorMax = anchor;
+		rect.pivot = anchor;
+		rect.anchoredPosition = new Vector2(x, 0f);
+		rect.sizeDelta = new Vector2(width, height);
 	}
 
 	private static int EffectsPerRow(RectTransform group)
@@ -1928,7 +2183,7 @@ internal sealed class ScannerPanel : IDisposable
 
 	private float RowHeightOf(RowView row)
 	{
-		return RowHeight + (row.TwoLine ? DetailHeight : 0f);
+		return SnapToPixel(RowHeight + (row.TwoLine ? DetailHeight : 0f));
 	}
 
 	/// <summary>
@@ -1972,7 +2227,9 @@ internal sealed class ScannerPanel : IDisposable
 			nameRight -= deltaWidth + 4f;
 		}
 		float nameWidth = Mathf.Ceil(row.Name.GetPreferredValues(row.Name.text).x * row.Name.fontSizeMin / row.Name.fontSizeMax) + 2f;
-		row.TwoLine = volumeWidth > maxVolumeWidth || nameWidth > nameRight - 18f;
+		// A long name is cut ("Chemischer Konta…", full name in the tooltip) rather than costing a second
+		// line; only when it would keep less than 60 units does the change move to a line of its own.
+		row.TwoLine = volumeWidth > maxVolumeWidth || (nameWidth > nameRight - 18f && nameRight - 18f < 60f);
 		row.Volume.text = OneLineVolume(row);
 	}
 
@@ -2080,6 +2337,15 @@ internal sealed class ScannerPanel : IDisposable
 		}
 	}
 
+	private static void CompactText(TextMeshProUGUI text, bool wrap)
+	{
+		if (text != null)
+		{
+			text.enableWordWrapping = wrap;
+			text.overflowMode = TextOverflowModes.Ellipsis;
+		}
+	}
+
 	private void MoveText(TextMeshProUGUI text, float x, float y, float width, float height, float size)
 	{
 		if (!(text == null))
@@ -2126,12 +2392,12 @@ internal sealed class ScannerPanel : IDisposable
 			}
 			if (instance != null && ownedText == waterHeading && instance.productNameTMP != null)
 			{
-				SyncHeaderStyle(ownedText, instance.productNameTMP, 18f);
+				SyncHeaderStyle(ownedText, instance.productNameTMP, 17f);
 				continue;
 			}
 			if (instance != null && ownedText == waterVolume && instance.totalVolumeTMP != null)
 			{
-				SyncHeaderStyle(ownedText, instance.totalVolumeTMP, 11f);
+				SyncHeaderStyle(ownedText, instance.totalVolumeTMP, 12f);
 				continue;
 			}
 			if (ownedText.font != template.font)
@@ -2168,7 +2434,6 @@ internal sealed class ScannerPanel : IDisposable
 		target.margin = source.margin;
 		target.enableKerning = source.enableKerning;
 		target.extraPadding = source.extraPadding;
-		target.alignment = TextAlignmentOptions.Center;
 	}
 
 	private void Remember(RectTransform rect)
@@ -2273,6 +2538,13 @@ internal sealed class ScannerPanel : IDisposable
 		foreach (TextState originalTextStyle in originalTextStyles)
 		{
 			originalTextStyle.Restore();
+		}
+		foreach (Behaviour disabledLayout in disabledLayouts)
+		{
+			if (disabledLayout != null)
+			{
+				disabledLayout.enabled = true;
+			}
 		}
 		if (originalWaterImage != null)
 		{

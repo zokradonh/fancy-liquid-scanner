@@ -24,6 +24,13 @@ namespace FancyLiquidScanner;
 ///       addHint("acid", "(10 mL too much)", "Extra acid turns powder into heavy metal", true);
 ///   }
 /// </code>
+///
+/// Since API 2 a mod can also give its reaction an exact forecast card, like the game's own reactions:
+/// postfix <see cref="CollectForecasts"/> and pass a step function that mirrors one second of your reaction.
+/// The scanner runs it in the same per-second loop, after the game's reactions (as a postfix on
+/// ChemicalHelper.HandleTemperatureReaction runs), so mixed containers are forecast correctly too.
+/// While the card is shown, the strip ranges you added for the same subject are replaced by it.
+///
 /// Patch it once all mods are loaded (for example from ModHook.OnGameLoadedInit): the load order of mod
 /// DLLs is not fixed, so the type may not exist yet while your own mod initializes.
 /// An exception in a postfix is caught and logged; it never breaks the scanner.
@@ -31,7 +38,7 @@ namespace FancyLiquidScanner;
 public static class ScannerRecipes
 {
 	/// <summary>Bumped when the signature of <see cref="Collect"/> changes.</summary>
-	public const int ApiVersion = 1;
+	public const int ApiVersion = 2;
 
 	/// <summary>
 	/// Called on every scan (about once per second) while a scanner is open. Empty on purpose: postfix it.
@@ -48,7 +55,36 @@ public static class ScannerRecipes
 	{
 	}
 
+	/// <summary>
+	/// API 2. Called on every scan before the forecast. Empty on purpose: postfix it and call
+	/// <paramref name="addForecast"/> once per reaction of your mod.
+	/// </summary>
+	/// <param name="addForecast">(key, subjectId, productId, title, tooltip, fromC, toC, step):
+	/// key is a stable id of your reaction (e.g. "mymod.powder"); subject is the processed liquid, product
+	/// the main output (listed first). title may be null ("Reaction: product"), tooltip null or extra lines.
+	/// fromC..toC is the temperature range shown in the card's tooltip.
+	/// step(amountsUl, temperatureC, deltaUl): one second of the reaction on the given amounts (do not
+	/// change them); write the signed changes in µL into deltaUl and return true, or return false when
+	/// nothing happens. The scanner applies the changes and calls the step again for the next second.
+	/// The step is a pure calculation, called up to 3600 times per scan: it must not touch the game
+	/// (no items, tags, money, sounds, random numbers). Share the arithmetic with your real reaction
+	/// instead of calling the reaction itself.</param>
+	[MethodImpl(MethodImplOptions.NoInlining)]
+	public static void CollectForecasts(Action<string, string, string, string, string, float, float, Func<IReadOnlyDictionary<string, long>, double, IDictionary<string, long>, bool>> addForecast)
+	{
+	}
+
 	private static float nextWarning;
+
+	/// <summary>Rate-limited warning for failing extensions (postfixes or forecast steps).</summary>
+	internal static void Warn(Exception ex)
+	{
+		if (Time.realtimeSinceStartup >= nextWarning)
+		{
+			nextWarning = Time.realtimeSinceStartup + 60f;
+			Debug.LogWarning("[FancyLiquidScanner] A scanner recipe extension failed: " + ex);
+		}
+	}
 
 	internal static RecipeResult Run(IReadOnlyList<ComponentRow> rows, double? temperature)
 	{
@@ -67,11 +103,15 @@ public static class ScannerRecipes
 		}
 		catch (Exception ex)
 		{
-			if (Time.realtimeSinceStartup >= nextWarning)
-			{
-				nextWarning = Time.realtimeSinceStartup + 60f;
-				Debug.LogWarning("[FancyLiquidScanner] A scanner recipe extension failed: " + ex);
-			}
+			Warn(ex);
+		}
+		try
+		{
+			CollectForecasts(result.AddForecast);
+		}
+		catch (Exception ex)
+		{
+			Warn(ex);
 		}
 		return result;
 	}
@@ -100,9 +140,57 @@ internal sealed class RecipeResult
 		internal bool Warn;
 	}
 
+	/// <summary>A reaction model added through <see cref="ScannerRecipes.CollectForecasts"/>.</summary>
+	internal sealed class Forecast
+	{
+		internal string Key;
+
+		internal string Subject;
+
+		internal string Product;
+
+		internal string Title;
+
+		internal string Tooltip;
+
+		internal float From;
+
+		internal float To;
+
+		internal Func<IReadOnlyDictionary<string, long>, double, IDictionary<string, long>, bool> Step;
+	}
+
 	internal static readonly RecipeResult Empty = new RecipeResult();
 
 	internal readonly List<Reaction> Reactions = new List<Reaction>();
+
+	internal readonly List<Forecast> Forecasts = new List<Forecast>();
+
+	internal void AddForecast(string key, string subject, string product, string title, string tooltip, float fromC, float toC, Func<IReadOnlyDictionary<string, long>, double, IDictionary<string, long>, bool> step)
+	{
+		if (string.IsNullOrEmpty(key) || string.IsNullOrEmpty(subject) || step == null || Forecasts.Exists((Forecast f) => f.Key == key))
+		{
+			return;
+		}
+		Forecasts.Add(new Forecast
+		{
+			Key = key,
+			Subject = subject,
+			Product = product,
+			Title = title,
+			Tooltip = tooltip,
+			From = fromC,
+			To = (float.IsNaN(toC) || toC < fromC) ? fromC : toC,
+			Step = step
+		});
+	}
+
+	/// <summary>Key of a mod forecast for this subject, null when there is none.</summary>
+	internal string ForecastKey(string subject)
+	{
+		Forecast forecast = Forecasts.Find((Forecast f) => f.Subject == subject);
+		return forecast?.Key;
+	}
 
 	private readonly Dictionary<string, List<Hint>> hints = new Dictionary<string, List<Hint>>();
 

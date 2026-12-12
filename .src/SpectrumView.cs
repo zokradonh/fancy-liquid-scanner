@@ -285,7 +285,8 @@ internal sealed class SpectrumView
 		// the count, so modded liquid registries of any size never push the chart out of the panel.
 		int n = Mathf.Max(1, slots.Count);
 		float slotW = Mathf.Clamp(Mathf.Floor(plotWidth / (float)n / 2f) * 2f, MinSlot, MaxSlot);
-		float colW = (slotW >= 6f) ? (slotW - 2f) : Mathf.Max(2f, slotW - 1f);
+		// Few columns: the slot grows, the bar stops at MaxColumn, so they stand apart instead of turning into blocks.
+		float colW = Mathf.Min(MaxColumn, (slotW >= 6f) ? (slotW - 2f) : Mathf.Max(2f, slotW - 1f));
 		float x0 = 4f + Mathf.Floor((plotWidth - slotW * (float)n) / 4f) * 2f;
 		float plotLeft = 4f;
 		float plotRight = 4f + plotWidth;
@@ -396,17 +397,17 @@ internal sealed class SpectrumView
 			}
 		}
 		chart.Commit();
-		RenderTemperature(temperature, events, snapshot.Rows);
+		RenderTemperature(temperature, events, snapshot.Rows, recipes);
 	}
 
-	private void RenderTemperature(double? temperature, List<TempEvent> events, IReadOnlyList<ComponentRow> rows)
+	private void RenderTemperature(double? temperature, List<TempEvent> events, IReadOnlyList<ComponentRow> rows, RecipeResult recipes)
 	{
 		float y0 = ChartHeight + ZoneLabelHeight + TempGap;
 		bool show = temperature.HasValue || events.Count > 0;
 		tempTitle.gameObject.SetActive(show);
 		tempValue.gameObject.SetActive(show);
 		strip.gameObject.SetActive(show);
-		forecasts = temperature.HasValue ? ReactionForecast.Predict(rows, temperature.Value) : new List<ReactionForecast>();
+		forecasts = temperature.HasValue ? ReactionForecast.Predict(rows, temperature.Value, recipes) : new List<ReactionForecast>();
 		ReactionIds.Clear();
 		foreach (ReactionForecast forecast in forecasts)
 		{
@@ -604,10 +605,15 @@ internal sealed class SpectrumView
 		{
 			float cardTop = y;
 			y += CardPad;
-			SetLine(Line(used++), y, L10n.T(card.TitleKey, NameOf(card.Product)), ReactionColor, string.Empty, Duration(card.Seconds), MarkerColor);
+			SetLine(Line(used++), y, CardTitle(card), ReactionColor, string.Empty, Duration(card.Seconds), MarkerColor);
 			y += CardLineHeight;
 			foreach (ReactionForecast.Flow flow in card.Inputs)
 			{
+				if (flow.FirstTick == 0)
+				{
+					// "+0 uL/s": a trace (a few uL over the whole reaction) is no line of its own.
+					continue;
+				}
 				present.TryGetValue(flow.Id, out ComponentRow row);
 				string name = NameOf(flow.Id) + " <color=#" + ColorUtility.ToHtmlStringRGB(LabelColor) + ">" + L10n.FormatVolume(row?.AmountUl ?? 0) + "</color>";
 				cardGraphic.Add(6f, y + 6f, 4f, 4f, KindOf(flow.Id));
@@ -636,6 +642,11 @@ internal sealed class SpectrumView
 			}
 			foreach (ReactionForecast.Flow flow in card.Outputs)
 			{
+				if (flow.FirstTick == 0)
+				{
+					// "+0 uL/s": a trace (a few uL over the whole reaction) is no line of its own.
+					continue;
+				}
 				present.TryGetValue(flow.Id, out ComponentRow row);
 				cardGraphic.Add(6f, y + 4f, 2f, 8f, GainColor);
 				cardGraphic.Add(8f, y + 6f, 2f, 4f, GainColor);
@@ -645,6 +656,11 @@ internal sealed class SpectrumView
 			}
 			foreach (ReactionForecast.Flow flow in card.Losses)
 			{
+				if (flow.FirstTick == 0)
+				{
+					// "+0 uL/s": a trace (a few uL over the whole reaction) is no line of its own.
+					continue;
+				}
 				cardGraphic.Add(7f, y + 4f, 2f, 5f, WarnColor);
 				cardGraphic.Add(7f, y + 10f, 2f, 2f, WarnColor);
 				SetLine(Line(used++), y, L10n.T("rx_decay", NameOf(flow.Id)), WarnColor, Rate(flow.FirstTick), Amount(flow.Total), WarnColor);
@@ -697,7 +713,7 @@ internal sealed class SpectrumView
 	private string CardTooltip(ReactionForecast card, Dictionary<string, ComponentRow> present)
 	{
 		float to = card.Key == "coffee_alcohol" ? BoilingPoint("alcohol", card.To) : card.To;
-		string text = L10n.T(card.TitleKey, NameOf(card.Product)) + " · " + Mathf.RoundToInt(card.From) + "-" + Mathf.RoundToInt(to) + " °C\n" + L10n.T("rx_tt_columns");
+		string text = CardTitle(card) + " · " + Mathf.RoundToInt(card.From) + "-" + Mathf.RoundToInt(to) + " °C\n" + L10n.T("rx_tt_columns");
 		if (card.Solvent != null && present.TryGetValue(card.Solvent, out ComponentRow solvent))
 		{
 			text += "\n" + L10n.T("rx_tt_solvent", solvent.Name, solvent.VolumeText);
@@ -708,7 +724,16 @@ internal sealed class SpectrumView
 			text += "\n" + L10n.T(free >= 0 ? "ex_free" : "ex_over", L10n.FormatVolume(Math.Abs(free)));
 			text += "\n\n" + L10n.T("ex_tt");
 		}
+		if (!string.IsNullOrEmpty(card.Note))
+		{
+			text += "\n\n" + card.Note;
+		}
 		return text + "\n\n" + L10n.T("rx_tt_constant");
+	}
+
+	private static string CardTitle(ReactionForecast card)
+	{
+		return string.IsNullOrEmpty(card.Title) ? L10n.T(card.TitleKey, NameOf(card.Product)) : card.Title;
 	}
 
 	private static float Distance(TempEvent ev, float t)
@@ -812,8 +837,11 @@ internal sealed class SpectrumView
 	/// <summary>Narrowest column (incl. gap) still readable as a bar; caps how many columns fit at all.</summary>
 	private const float MinSlot = 2f;
 
-	/// <summary>Widest column (incl. gap), so two or three liquids do not turn into fat blocks.</summary>
-	private const float MaxSlot = 24f;
+	/// <summary>Widest slot (column incl. gap) for a handful of liquids.</summary>
+	private const float MaxSlot = 18f;
+
+	/// <summary>Widest bar; the rest of a wide slot is gap between the bars.</summary>
+	private const float MaxColumn = 10f;
 
 	/// <summary>
 	/// Columns for the liquids in the container plus those of the compared memory, grouped by category and kept
@@ -983,6 +1011,8 @@ internal sealed class SpectrumView
 			{
 				list.Add(new TempEvent
 				{
+					// A forecast card of the same mod for this subject replaces the range.
+					Key = reaction.To > reaction.From ? recipes.ForecastKey(reaction.Subject) : null,
 					From = reaction.From,
 					To = reaction.To,
 					Text = reaction.Text,

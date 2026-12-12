@@ -463,6 +463,37 @@ internal static class L10n
 		return string.Empty;
 	}
 
+	/// <summary>Heading of the scanned container: the name the blue labeler gave it, else the item name.</summary>
+	internal static string DisplayName(GameItem item)
+	{
+		if (item == null)
+		{
+			return string.Empty;
+		}
+		string custom = GeneralHelper.GetCustomName(item);
+		return string.IsNullOrWhiteSpace(custom) ? ItemHeading(item) : custom;
+	}
+
+	/// <summary>Fill level like "53.65 / 100 mL" or "1.2 / 2 L"; the unit follows the capacity.</summary>
+	public static string FormatFill(long amountUl, long capacityUl)
+	{
+		amountUl = Math.Max(0L, amountUl);
+		if (capacityUl <= 0)
+		{
+			return FormatVolume(amountUl);
+		}
+		double divisor = (capacityUl >= 1000000) ? 1000000.0 : ((capacityUl >= 1000) ? 1000.0 : 1.0);
+		string unit = (capacityUl >= 1000000) ? " L" : ((capacityUl >= 1000) ? " mL" : " uL");
+		string capacity = ((double)capacityUl / divisor).ToString("0.##", CultureInfo.InvariantCulture);
+		double amount = (double)amountUl / divisor;
+		if (amountUl > 0 && amount < 0.005)
+		{
+			// A trace would read "0 / 2 L": show it in its own unit.
+			return FormatVolume(amountUl) + " / " + capacity + unit;
+		}
+		return amount.ToString("0.##", CultureInfo.InvariantCulture) + " / " + capacity + unit;
+	}
+
 	internal static string WaterLabel(string original)
 	{
 		string[] array = new string[6] { "pure_water", "high_quality_water", "basewater", "ghostwater", "rustwater", "gutterflow" };
@@ -512,6 +543,11 @@ internal static class L10n
 		{
 			return "<0.01%";
 		}
-		return Math.Min(100.0, percentage).ToString("0.00", CultureInfo.InvariantCulture) + "%";
+		if (percentage >= 99.995)
+		{
+			// "100.00%" does not fit the percent column; a full container needs no decimals.
+			return "100%";
+		}
+		return percentage.ToString("0.00", CultureInfo.InvariantCulture) + "%";
 	}
 }
